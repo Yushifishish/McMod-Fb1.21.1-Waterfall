@@ -10,9 +10,10 @@ import java.util.Map;
 
 /**
  * Maps every occupied skin texel to a body part, an allowed/forbidden flag and
- * an automatically inferred material. The safety mask is deliberately not
- * overridable: the torso base layer (chest, crotch, hips and inner clothing) is
- * always excluded. The face and hair use the head UV area and are allowed.
+ * an automatically inferred material. The wetness safety mask is deliberately
+ * not overridable: the torso base layer (chest, crotch, hips and inner
+ * clothing) never gets wet. Stains use the separate dirt role, so they can
+ * still appear on those pixels. The face and hair use the head UV area.
  */
 public final class SkinClassification {
 	public static final byte NONE = 0;
