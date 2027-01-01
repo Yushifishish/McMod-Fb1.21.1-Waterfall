@@ -24,7 +24,7 @@ public final class WaterfallServerCommands {
 
 	private static LiteralArgumentBuilder<CommandSourceStack> withChildren(
 			LiteralArgumentBuilder<CommandSourceStack> node) {
-		return node.executes(WaterfallServerCommands::help)
+		return node.executes(context -> help(context.getSource()))
 				.then(Commands.literal("status")
 						.executes(context -> statusSelf(context.getSource()))
 						.then(Commands.argument("player", EntityArgument.player())
@@ -39,8 +39,8 @@ public final class WaterfallServerCommands {
 				.then(Commands.literal("reload")
 						.requires(source -> source.hasPermission(2))
 						.executes(context -> reload(context.getSource())))
-				.then(Commands.literal("help").executes(WaterfallServerCommands::help))
-				.then(Commands.literal("?").executes(WaterfallServerCommands::help));
+				.then(Commands.literal("help").executes(context -> help(context.getSource())))
+				.then(Commands.literal("?").executes(context -> help(context.getSource())));
 	}
 
 	private static int statusSelf(CommandSourceStack source) {
@@ -94,4 +94,3 @@ public final class WaterfallServerCommands {
 		return result;
 	}
 }
-

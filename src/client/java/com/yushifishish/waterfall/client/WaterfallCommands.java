@@ -23,7 +23,7 @@ public final class WaterfallCommands {
 
 	private static LiteralArgumentBuilder<FabricClientCommandSource> withChildren(
 			LiteralArgumentBuilder<FabricClientCommandSource> node) {
-		return node.executes(WaterfallCommands::help)
+		return node.executes(context -> help(context.getSource()))
 				.then(ClientCommandManager.literal("menu")
 						.executes(context -> {
 							WaterfallClient.openScreen(WaterfallScreen.TAB_SETTINGS);
@@ -37,9 +37,9 @@ public final class WaterfallCommands {
 				.then(ClientCommandManager.literal("status")
 						.executes(context -> status(context.getSource())))
 				.then(ClientCommandManager.literal("help")
-						.executes(WaterfallCommands::help))
+						.executes(context -> help(context.getSource())))
 				.then(ClientCommandManager.literal("?")
-						.executes(WaterfallCommands::help));
+						.executes(context -> help(context.getSource())));
 	}
 
 	private static int status(FabricClientCommandSource source) {
@@ -66,4 +66,3 @@ public final class WaterfallCommands {
 		return 1;
 	}
 }
-

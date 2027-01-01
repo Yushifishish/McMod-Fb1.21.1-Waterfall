@@ -39,11 +39,14 @@ dependencies {
 	modCompileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
 }
 
+def modVersion = project.version
+def projectName = project.name
+
 processResources {
-	inputs.property "version", project.version
+	inputs.property "version", modVersion
 
 	filesMatching("fabric.mod.json") {
-		expand "version": project.version
+		expand "version": modVersion
 	}
 }
 
@@ -60,7 +63,7 @@ java {
 
 jar {
 	from("LICENSE") {
-		rename { "${it}_${project.name}" }
+		rename { "${it}_${projectName}" }
 	}
 }
 
@@ -71,4 +74,3 @@ publishing {
 		}
 	}
 }
-
