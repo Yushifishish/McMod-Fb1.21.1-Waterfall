@@ -4,10 +4,10 @@
   "package": "com.yushifishish.waterfall.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "AbstractClientPlayerMixin",
     "PlayerRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1
   }
 }
-
