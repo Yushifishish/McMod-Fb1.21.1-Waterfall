@@ -177,19 +177,17 @@ public final class SkinEditSession implements AutoCloseable {
 				if (!this.classification.opaque[index] || this.classification.partMask[index] == 0) {
 					continue;
 				}
-				int color;
+				Byte override = this.overrides[index] == 0 ? null : this.overrides[index];
+				int role = override == null ? this.classification.autoRole[index] : override;
+				int color = switch (role) {
+					case SkinClassification.CLOTHES -> CLOTHES_OVERLAY;
+					case SkinClassification.HAIR -> HAIR_OVERLAY;
+					case SkinClassification.SKIN -> SKIN_OVERLAY;
+					case SkinClassification.EXCLUDED -> EXCLUDED_OVERLAY;
+					default -> 0;
+				};
 				if (!this.classification.allowed[index]) {
-					color = FORBIDDEN_OVERLAY;
-				} else {
-					Byte override = this.overrides[index] == 0 ? null : this.overrides[index];
-					int role = override == null ? this.classification.autoRole[index] : override;
-					color = switch (role) {
-						case SkinClassification.CLOTHES -> CLOTHES_OVERLAY;
-						case SkinClassification.HAIR -> HAIR_OVERLAY;
-						case SkinClassification.SKIN -> SKIN_OVERLAY;
-						case SkinClassification.EXCLUDED -> EXCLUDED_OVERLAY;
-						default -> 0;
-					};
+					color = color == 0 ? FORBIDDEN_OVERLAY : mixOverlay(color, FORBIDDEN_OVERLAY, 0.35F);
 				}
 				if (color != 0) {
 					overlay.setPixelRGBA(x, y, color);
@@ -207,6 +205,22 @@ public final class SkinEditSession implements AutoCloseable {
 
 	private static int pack(int red, int green, int blue, int alpha) {
 		return (alpha & 0xFF) << 24 | (blue & 0xFF) << 16 | (green & 0xFF) << 8 | red & 0xFF;
+	}
+
+	private static int mixOverlay(int base, int overlay, float amount) {
+		int baseAlpha = (base >>> 24) & 0xFF;
+		int baseBlue = (base >>> 16) & 0xFF;
+		int baseGreen = (base >>> 8) & 0xFF;
+		int baseRed = base & 0xFF;
+		int overlayAlpha = (overlay >>> 24) & 0xFF;
+		int overlayBlue = (overlay >>> 16) & 0xFF;
+		int overlayGreen = (overlay >>> 8) & 0xFF;
+		int overlayRed = overlay & 0xFF;
+		return pack(
+				Math.round(baseRed * (1.0F - amount) + overlayRed * amount),
+				Math.round(baseGreen * (1.0F - amount) + overlayGreen * amount),
+				Math.round(baseBlue * (1.0F - amount) + overlayBlue * amount),
+				Math.round(baseAlpha * (1.0F - amount) + overlayAlpha * amount));
 	}
 
 	public int roleAt(int x, int y) {

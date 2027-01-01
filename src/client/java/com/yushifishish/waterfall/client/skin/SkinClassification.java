@@ -3,6 +3,7 @@ package com.yushifishish.waterfall.client.skin;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.yushifishish.waterfall.body.BodyPart;
 import com.yushifishish.waterfall.material.SkinTagLimits;
+import com.yushifishish.waterfall.material.StainKind;
 
 import java.util.Arrays;
 import java.util.Map;
@@ -301,7 +302,42 @@ public final class SkinClassification {
 		return result;
 	}
 
+	/**
+	 * Role used by stains. The wetness safety mask is intentionally ignored:
+	 * stains are allowed on every body part. Manual EXCLUDED pixels and
+	 * transparent pixels remain excluded.
+	 */
+	public byte dirtRole(int index, Map<Integer, Byte> overrides) {
+		if (index < 0 || index >= this.autoRole.length || !this.opaque[index]) {
+			return NONE;
+		}
+		Byte override = overrides == null ? null : overrides.get(index);
+		int role = override == null ? this.autoRole[index] : override;
+		if (role < CLOTHES || role > SKIN) {
+			return NONE;
+		}
+		return (byte) role;
+	}
+
+	public float dirtFor(int index, byte[] dirtyLevels, StainKind kind) {
+		if (index < 0 || index >= this.partMask.length || dirtyLevels == null
+				|| dirtyLevels.length != BodyPart.COUNT * StainKind.COUNT) {
+			return 0.0F;
+		}
+		int mask = this.partMask[index] & 0xFF;
+		if (mask == 0) {
+			return 0.0F;
+		}
+		float result = 0.0F;
+		for (BodyPart part : BodyPart.values()) {
+			if ((mask & part.bit()) != 0) {
+				result = Math.max(result, (dirtyLevels[kind.indexFor(part)] & 0xFF) / 255.0F);
+			}
+		}
+		return result;
+	}
+
 	public boolean paintable(int index) {
-		return index >= 0 && index < this.autoRole.length && this.allowed[index] && this.opaque[index];
+		return index >= 0 && index < this.autoRole.length && this.partMask[index] != 0 && this.opaque[index];
 	}
 }

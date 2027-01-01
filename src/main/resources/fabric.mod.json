@@ -3,7 +3,7 @@
   "id": "waterfall",
   "version": "${version}",
   "name": "Waterfall",
-  "description": "Wetness and drying for vanilla player skins, with per-texel clothes/hair/skin control.",
+  "description": "Wetness, drying and stackable dust/mud/sand stains for vanilla player skins, with per-texel material control.",
   "authors": [
     "FishishOuO"
   ],
@@ -34,4 +34,3 @@
     "modmenu": "*"
   }
 }
-

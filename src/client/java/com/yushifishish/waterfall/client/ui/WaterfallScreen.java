@@ -482,11 +482,7 @@ public class WaterfallScreen extends Screen {
 				if (pixel != null) {
 					int index = pixel.y * this.session.width() + pixel.x;
 					if (!this.session.classification().paintable(index)) {
-						if (!this.session.classification().allowed[index]) {
-							this.toast("waterfall.ui.msg.forbidden");
-						} else {
-							this.toast("waterfall.ui.msg.transparent");
-						}
+						this.toast("waterfall.ui.msg.transparent");
 						return true;
 					}
 					this.brushRole = button == 1 ? 0 : this.tool;

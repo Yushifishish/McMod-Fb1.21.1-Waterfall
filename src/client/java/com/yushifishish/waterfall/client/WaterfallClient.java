@@ -3,6 +3,7 @@ package com.yushifishish.waterfall.client;
 import com.yushifishish.waterfall.Waterfall;
 import com.yushifishish.waterfall.client.skin.WetTextureManager;
 import com.yushifishish.waterfall.client.ui.WaterfallScreen;
+import com.yushifishish.waterfall.network.DirtSyncPayload;
 import com.yushifishish.waterfall.network.SkinTagsS2CPayload;
 import com.yushifishish.waterfall.network.WetnessSyncPayload;
 import net.fabricmc.api.ClientModInitializer;
@@ -34,6 +35,9 @@ public class WaterfallClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(WetnessSyncPayload.TYPE,
 				(payload, context) -> context.client().execute(
 						() -> ClientWetness.put(payload.player(), payload.levels())));
+		ClientPlayNetworking.registerGlobalReceiver(DirtSyncPayload.TYPE,
+				(payload, context) -> context.client().execute(
+						() -> ClientDirt.put(payload.player(), payload.levels())));
 		ClientPlayNetworking.registerGlobalReceiver(SkinTagsS2CPayload.TYPE,
 				(payload, context) -> context.client().execute(
 						() -> ClientSkinTags.receive(payload)));
@@ -45,6 +49,7 @@ public class WaterfallClient implements ClientModInitializer {
 
 	private static void clearClientState() {
 		ClientWetness.clear();
+		ClientDirt.clear();
 		ClientSkinTags.clear();
 		WetTextureManager.clear();
 	}
@@ -102,4 +107,3 @@ public class WaterfallClient implements ClientModInitializer {
 		}
 	}
 }
-

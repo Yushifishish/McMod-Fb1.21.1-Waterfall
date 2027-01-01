@@ -2,6 +2,7 @@ package com.yushifishish.waterfall;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.yushifishish.waterfall.network.DirtSyncPayload;
 import com.yushifishish.waterfall.network.SkinTagsC2SPayload;
 import com.yushifishish.waterfall.network.SkinTagsS2CPayload;
 import com.yushifishish.waterfall.network.WetnessSyncPayload;
@@ -21,6 +22,7 @@ public class Waterfall implements ModInitializer {
 	public void onInitialize() {
 		PayloadTypeRegistry.playC2S().register(SkinTagsC2SPayload.TYPE, SkinTagsC2SPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(WetnessSyncPayload.TYPE, WetnessSyncPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(DirtSyncPayload.TYPE, DirtSyncPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(SkinTagsS2CPayload.TYPE, SkinTagsS2CPayload.CODEC);
 		WaterfallServer.init();
 	}
@@ -29,4 +31,3 @@ public class Waterfall implements ModInitializer {
 		return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
 	}
 }
-

@@ -1,6 +1,7 @@
 package com.yushifishish.waterfall.client;
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.yushifishish.waterfall.material.StainKind;
 import com.yushifishish.waterfall.client.ui.WaterfallScreen;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -44,7 +45,9 @@ public final class WaterfallCommands {
 
 	private static int status(FabricClientCommandSource source) {
 		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft.player == null || ClientWetness.get(minecraft.player.getUUID()) == null) {
+		if (minecraft.player == null
+				|| (ClientWetness.get(minecraft.player.getUUID()) == null
+				&& ClientDirt.get(minecraft.player.getUUID()) == null)) {
 			source.sendFeedback(Component.translatable("waterfall.command.status.none")
 					.withStyle(ChatFormatting.GRAY));
 			return 0;
@@ -54,6 +57,10 @@ public final class WaterfallCommands {
 				minecraft.player.getGameProfile().getName()).withStyle(ChatFormatting.AQUA));
 		source.sendFeedback(Component.translatable("waterfall.command.status.line",
 				percent[0], percent[1], percent[2], percent[3], percent[4], percent[5])
+				.withStyle(ChatFormatting.GRAY));
+		int[] dirt = ClientDirt.maxPercentages(minecraft.player.getUUID());
+		source.sendFeedback(Component.translatable("waterfall.command.status.dirt",
+				dirt[StainKind.DUST.index()], dirt[StainKind.MUD.index()], dirt[StainKind.SAND.index()])
 				.withStyle(ChatFormatting.GRAY));
 		return 1;
 	}

@@ -2,6 +2,8 @@ package com.yushifishish.waterfall.server;
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.yushifishish.waterfall.WaterfallConfig;
+import com.yushifishish.waterfall.body.BodyPart;
+import com.yushifishish.waterfall.material.StainKind;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -59,11 +61,15 @@ public final class WaterfallServerCommands {
 		source.sendSuccess(() -> Component.translatable("waterfall.command.status.line",
 				percent[0], percent[1], percent[2], percent[3], percent[4], percent[5])
 				.withStyle(ChatFormatting.GRAY), false);
+		int[] dirt = dirtPercentages(WaterfallServer.dirt(player));
+		source.sendSuccess(() -> Component.translatable("waterfall.command.status.dirt",
+				dirt[StainKind.DUST.index()], dirt[StainKind.MUD.index()], dirt[StainKind.SAND.index()])
+				.withStyle(ChatFormatting.GRAY), false);
 		return 1;
 	}
 
 	private static int clear(CommandSourceStack source, ServerPlayer player) {
-		WaterfallServer.clearWetness(player);
+		WaterfallServer.clearEffects(player);
 		source.sendSuccess(() -> Component.translatable("waterfall.command.cleared",
 				player.getGameProfile().getName()), true);
 		return 1;
@@ -90,6 +96,17 @@ public final class WaterfallServerCommands {
 		int[] result = new int[levels.length];
 		for (int i = 0; i < levels.length; i++) {
 			result[i] = Math.round(Math.max(0.0F, Math.min(1.0F, levels[i])) * 100.0F);
+		}
+		return result;
+	}
+
+	private static int[] dirtPercentages(float[] levels) {
+		int[] result = new int[StainKind.COUNT];
+		for (BodyPart part : BodyPart.values()) {
+			for (StainKind kind : StainKind.values()) {
+				int value = Math.round(levels[kind.indexFor(part)] * 100.0F);
+				result[kind.index()] = Math.max(result[kind.index()], value);
+			}
 		}
 		return result;
 	}

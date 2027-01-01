@@ -2,9 +2,12 @@ package com.yushifishish.waterfall.client.skin;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.yushifishish.waterfall.Waterfall;
+import com.yushifishish.waterfall.client.ClientDirt;
 import com.yushifishish.waterfall.client.ClientSkinTags;
 import com.yushifishish.waterfall.client.ClientWetness;
 import com.yushifishish.waterfall.client.WaterfallClientConfig;
+import com.yushifishish.waterfall.material.StainKind;
+import com.yushifishish.waterfall.network.DirtSyncPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -25,13 +28,16 @@ public final class WetTextureManager {
 		final ResourceLocation texture;
 		final int sourceHash;
 		final long wetKey;
+		final long dirtKey;
 		final int tagVersion;
 		final int configVersion;
 
-		Entry(ResourceLocation texture, int sourceHash, long wetKey, int tagVersion, int configVersion) {
+		Entry(ResourceLocation texture, int sourceHash, long wetKey, long dirtKey,
+			  int tagVersion, int configVersion) {
 			this.texture = texture;
 			this.sourceHash = sourceHash;
 			this.wetKey = wetKey;
+			this.dirtKey = dirtKey;
 			this.tagVersion = tagVersion;
 			this.configVersion = configVersion;
 		}
@@ -76,10 +82,12 @@ public final class WetTextureManager {
 
 	private static void update(AbstractClientPlayer player, Minecraft minecraft, boolean checkSkins) {
 		UUID uuid = player.getUUID();
-		byte[] levels = ClientWetness.get(uuid);
-		long wetKey = wetKey(levels);
+		byte[] wetLevels = ClientWetness.get(uuid);
+		byte[] dirtLevels = ClientDirt.get(uuid);
+		long wetKey = wetKey(wetLevels);
+		long dirtKey = dirtKey(dirtLevels);
 		Entry entry = ACTIVE.get(uuid);
-		if (!WaterfallClientConfig.enabled || wetKey == 0) {
+		if (!WaterfallClientConfig.enabled || (wetKey == 0 && dirtKey == 0)) {
 			if (entry != null) {
 				remove(uuid, minecraft);
 			}
@@ -87,7 +95,8 @@ public final class WetTextureManager {
 		}
 		int tagVersion = ClientSkinTags.version(uuid);
 		int configVersion = WaterfallClientConfig.version();
-		if (entry != null && entry.wetKey == wetKey && entry.tagVersion == tagVersion
+		if (entry != null && entry.wetKey == wetKey && entry.dirtKey == dirtKey
+				&& entry.tagVersion == tagVersion
 				&& entry.configVersion == configVersion && !checkSkins) {
 			return;
 		}
@@ -104,12 +113,13 @@ public final class WetTextureManager {
 				return;
 			}
 			if (entry != null && entry.sourceHash == classification.skinHash && entry.wetKey == wetKey
+					&& entry.dirtKey == dirtKey
 					&& entry.tagVersion == tagVersion && entry.configVersion == configVersion) {
 				return;
 			}
 			Map<Integer, Byte> overrides = overridesFor(uuid, classification);
-			NativeImage wetImage = makeWetImage(source, classification, levels, overrides);
-			if (wetImage == null) {
+			NativeImage effectImage = makeEffectImage(source, classification, wetLevels, dirtLevels, overrides);
+			if (effectImage == null) {
 				remove(uuid, minecraft);
 				return;
 			}
@@ -118,10 +128,11 @@ public final class WetTextureManager {
 			if (entry != null) {
 				textureManager.release(entry.texture);
 			}
-			textureManager.register(textureId, new DynamicTexture(wetImage));
-			ACTIVE.put(uuid, new Entry(textureId, classification.skinHash, wetKey, tagVersion, configVersion));
+			textureManager.register(textureId, new DynamicTexture(effectImage));
+			ACTIVE.put(uuid, new Entry(textureId, classification.skinHash, wetKey, dirtKey,
+					tagVersion, configVersion));
 		} catch (RuntimeException exception) {
-			Waterfall.LOGGER.warn("Could not rebuild wet skin for {}", uuid, exception);
+			Waterfall.LOGGER.warn("Could not rebuild effect skin for {}", uuid, exception);
 		} finally {
 			source.close();
 		}
@@ -154,52 +165,86 @@ public final class WetTextureManager {
 		return any ? key : 0L;
 	}
 
-	private static NativeImage makeWetImage(NativeImage source, SkinClassification classification,
-											byte[] levels, Map<Integer, Byte> overrides) {
+	private static long dirtKey(byte[] levels) {
+		if (levels == null || levels.length != DirtSyncPayload.LEVEL_COUNT) {
+			return 0L;
+		}
+		long hash = 0xCBF29CE484222325L;
+		boolean any = false;
+		for (byte level : levels) {
+			int quantized = Math.round((level & 0xFF) * 15.0F / 255.0F);
+			if (quantized > 0) {
+				any = true;
+			}
+			hash ^= quantized;
+			hash *= 0x100000001B3L;
+		}
+		return any ? hash : 0L;
+	}
+
+	private static NativeImage makeEffectImage(NativeImage source, SkinClassification classification,
+											   byte[] wetLevels, byte[] dirtLevels,
+											   Map<Integer, Byte> overrides) {
 		NativeImage output = SkinImages.copy(source);
 		boolean changed = false;
 		for (int y = 0; y < classification.height; y++) {
 			for (int x = 0; x < classification.width; x++) {
 				int index = y * classification.width + x;
-				if (!classification.allowed[index] || !classification.opaque[index]) {
+				if (!classification.opaque[index]) {
 					continue;
 				}
-				byte role = classification.effectiveRole(index, overrides);
-				if (role < SkinClassification.CLOTHES || role > SkinClassification.SKIN) {
+				byte wetRole = classification.effectiveRole(index, overrides);
+				byte dirtRole = classification.dirtRole(index, overrides);
+				boolean wetVisible = wetRole >= SkinClassification.CLOTHES && wetRole <= SkinClassification.SKIN;
+				boolean dirtVisible = dirtRole >= SkinClassification.CLOTHES && dirtRole <= SkinClassification.SKIN;
+				if (!wetVisible && !dirtVisible) {
 					continue;
 				}
-				float wetness = classification.wetnessFor(index, levels);
-				if (wetness <= 0.0F) {
-					continue;
-				}
-				float darkness = switch (role) {
-					case SkinClassification.CLOTHES -> WaterfallClientConfig.clothesDarkeningPercent / 100.0F;
-					case SkinClassification.HAIR -> WaterfallClientConfig.hairDarkeningPercent / 100.0F;
-					default -> WaterfallClientConfig.skinDarkeningPercent / 100.0F;
-				};
 				int original = source.getPixelRGBA(x, y);
 				int alpha = (original >>> 24) & 0xFF;
 				int blue = (original >>> 16) & 0xFF;
 				int green = (original >>> 8) & 0xFF;
 				int red = original & 0xFF;
-				float factor = 1.0F - darkness * wetness;
-				float tint = 0.06F * wetness;
-				int wetRed = Math.round(red * factor * (1.0F - tint) + 90.0F * tint);
-				int wetGreen = Math.round(green * factor * (1.0F - tint) + 122.0F * tint);
-				int wetBlue = Math.round(blue * factor * (1.0F - tint) + 150.0F * tint);
-				if (WaterfallClientConfig.droplets && wetness > 0.25F) {
-					int hash = x * 73856093 ^ y * 19349663 ^ 0x5BD1E995;
-					hash ^= hash >>> 15;
-					hash *= 0x2C1B3C6D;
-					hash ^= hash >>> 12;
-					if ((hash & 0x3F) == 0) {
-						float highlight = 0.28F * wetness;
-						wetRed = Math.round(wetRed * (1.0F - highlight) + 198.0F * highlight);
-						wetGreen = Math.round(wetGreen * (1.0F - highlight) + 224.0F * highlight);
-						wetBlue = Math.round(wetBlue * (1.0F - highlight) + 238.0F * highlight);
+				if (wetVisible) {
+					float wetness = classification.wetnessFor(index, wetLevels);
+					if (wetness > 0.0F) {
+						float darkness = switch (wetRole) {
+							case SkinClassification.CLOTHES -> WaterfallClientConfig.clothesDarkeningPercent / 100.0F;
+							case SkinClassification.HAIR -> WaterfallClientConfig.hairDarkeningPercent / 100.0F;
+							default -> WaterfallClientConfig.skinDarkeningPercent / 100.0F;
+						};
+						float factor = 1.0F - darkness * wetness;
+						float tint = 0.06F * wetness;
+						red = Math.round(red * factor * (1.0F - tint) + 90.0F * tint);
+						green = Math.round(green * factor * (1.0F - tint) + 122.0F * tint);
+						blue = Math.round(blue * factor * (1.0F - tint) + 150.0F * tint);
+						if (WaterfallClientConfig.droplets && wetness > 0.25F) {
+							int hash = x * 73856093 ^ y * 19349663 ^ 0x5BD1E995;
+							hash ^= hash >>> 15;
+							hash *= 0x2C1B3C6D;
+							hash ^= hash >>> 12;
+							if ((hash & 0x3F) == 0) {
+								float highlight = 0.28F * wetness;
+								red = Math.round(red * (1.0F - highlight) + 198.0F * highlight);
+								green = Math.round(green * (1.0F - highlight) + 224.0F * highlight);
+								blue = Math.round(blue * (1.0F - highlight) + 238.0F * highlight);
+							}
+						}
 					}
 				}
-				int packed = clamp(alpha) << 24 | clamp(wetBlue) << 16 | clamp(wetGreen) << 8 | clamp(wetRed);
+				if (dirtVisible) {
+					for (StainKind kind : StainKind.values()) {
+						float amount = classification.dirtFor(index, dirtLevels, kind)
+								* dirtStrength(dirtRole, kind);
+						if (amount <= 0.0F) {
+							continue;
+						}
+						red = mix(red, STAIN_RED[kind.index()], amount);
+						green = mix(green, STAIN_GREEN[kind.index()], amount);
+						blue = mix(blue, STAIN_BLUE[kind.index()], amount);
+					}
+				}
+				int packed = clamp(alpha) << 24 | clamp(blue) << 16 | clamp(green) << 8 | clamp(red);
 				if (packed != original) {
 					output.setPixelRGBA(x, y, packed);
 					changed = true;
@@ -211,6 +256,29 @@ public final class WetTextureManager {
 			return null;
 		}
 		return output;
+	}
+
+	private static final int[] STAIN_RED = {150, 72, 210};
+	private static final int[] STAIN_GREEN = {138, 46, 184};
+	private static final int[] STAIN_BLUE = {120, 28, 116};
+
+	private static float dirtStrength(byte role, StainKind kind) {
+		float base = switch (kind) {
+			case DUST -> 0.60F;
+			case MUD -> 0.75F;
+			case SAND -> 0.60F;
+		};
+		float material = switch (role) {
+			case SkinClassification.CLOTHES -> 1.0F;
+			case SkinClassification.HAIR -> 0.85F;
+			case SkinClassification.SKIN -> 0.65F;
+			default -> 0.0F;
+		};
+		return base * material;
+	}
+
+	private static int mix(int base, int target, float amount) {
+		return Math.round(base * (1.0F - amount) + target * amount);
 	}
 
 	private static int clamp(int value) {
@@ -235,4 +303,3 @@ public final class WetTextureManager {
 		}
 	}
 }
-
