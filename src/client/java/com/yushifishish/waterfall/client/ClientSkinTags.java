@@ -5,11 +5,9 @@ import com.yushifishish.waterfall.network.SkinTagsC2SPayload;
 import com.yushifishish.waterfall.network.SkinTagsS2CPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 

@@ -1,6 +1,5 @@
 package com.yushifishish.waterfall.server;
 
-import com.yushifishish.waterfall.Waterfall;
 import com.yushifishish.waterfall.WaterfallConfig;
 import com.yushifishish.waterfall.body.BodyPart;
 import com.yushifishish.waterfall.body.PlayerBodyBoxes;
@@ -17,6 +16,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 
@@ -142,7 +142,8 @@ public final class WaterfallServer {
 			return false;
 		}
 		BlockPos pos = player.blockPosition().above();
-		return level.canSeeSky(pos) && level.getBiome(pos).value().hasPrecipitation();
+		return level.canSeeSky(pos)
+				&& level.getBiome(pos).value().getPrecipitationAt(pos) == Biome.Precipitation.RAIN;
 	}
 
 	private static boolean isSunnyOn(ServerLevel level, ServerPlayer player) {
@@ -280,4 +281,3 @@ public final class WaterfallServer {
 		WaterfallConfig.load();
 	}
 }
-

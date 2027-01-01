@@ -7,7 +7,6 @@ import com.yushifishish.waterfall.client.WaterfallClientConfig;
 import com.yushifishish.waterfall.client.editor.SkinEditSession;
 import com.yushifishish.waterfall.client.skin.SkinClassification;
 import com.yushifishish.waterfall.client.skin.SkinImages;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -21,14 +20,12 @@ public class WaterfallScreen extends Screen {
 
 	private static final int PINK = 0xFFFF7AB8;
 	private static final int WHITE = 0xFFFFFFFF;
-	private static final int CYAN = 0xFF55FFFF;
 	private static final int GREY = 0xFFA8ADB8;
 	private static final int DIM = 0xFF6E7480;
 	private static final int YELLOW = 0xFFFFD37A;
 	private static final int LEFT_BG = 0xFF1A1D24;
 	private static final int RIGHT_BG = 0xFF101218;
 	private static final int ACCENT = 0xFF3A6EA8;
-	private static final int DANGER = 0xFFB34A4A;
 	private static final String[] TOOL_KEYS = {
 			"waterfall.ui.tool.auto",
 			"waterfall.ui.tool.clothes",
@@ -189,13 +186,13 @@ public class WaterfallScreen extends Screen {
 		if (this.session == null) {
 			return;
 		}
-		int tenativeTextureWidth = this.session.width();
+		int textureWidth = this.session.width();
 		int textureHeight = this.session.height();
 		int availableTop = 46;
 		int availableBottom = this.height - 96;
 		int availableWidth = Math.max(1, this.contentWidth - 8);
 		int availableHeight = Math.max(1, availableBottom - availableTop);
-		float scale = Math.min(availableWidth / (float) tenativeTextureWidth,
+		float scale = Math.min(availableWidth / (float) textureWidth,
 				availableHeight / (float) textureHeight);
 		scale = Math.min(scale, 6.0F);
 		if (scale >= 1.0F) {
@@ -203,9 +200,9 @@ public class WaterfallScreen extends Screen {
 		}
 		scale = Math.max(scale, 0.25F);
 		this.previewScale = scale;
-		this.previewTextureWidth = tenativeTextureWidth;
+		this.previewTextureWidth = textureWidth;
 		this.previewTextureHeight = textureHeight;
-		this.previewWidth = Math.max(1, Math.round(tenativeTextureWidth * scale));
+		this.previewWidth = Math.max(1, Math.round(textureWidth * scale));
 		this.previewHeight = Math.max(1, Math.round(textureHeight * scale));
 		this.previewX = this.contentX + (this.contentWidth - this.previewWidth) / 2;
 		this.previewY = availableTop + (availableHeight - this.previewHeight) / 2;
@@ -216,13 +213,13 @@ public class WaterfallScreen extends Screen {
 		this.refreshOverlay(false);
 		if (this.previewId != null) {
 			graphics.blit(this.previewId, this.previewX, this.previewY, this.previewWidth, this.previewHeight,
-					0.0F, 0.0F, tenativeTextureWidth, textureHeight,
-					tenativeTextureWidth, textureHeight);
+					0.0F, 0.0F, textureWidth, textureHeight,
+					textureWidth, textureHeight);
 		}
 		if (this.overlayId != null) {
 			graphics.blit(this.overlayId, this.previewX, this.previewY, this.previewWidth, this.previewHeight,
-					0.0F, 0.0F, tenativeTextureWidth, textureHeight,
-					tenativeTextureWidth, textureHeight);
+					0.0F, 0.0F, textureWidth, textureHeight,
+					textureWidth, textureHeight);
 		}
 		PixelPosition hovered = this.pixelAt(mouseX, mouseY);
 		if (hovered != null) {
@@ -664,4 +661,3 @@ public class WaterfallScreen extends Screen {
 	private record PixelPosition(int x, int y) {
 	}
 }
-
