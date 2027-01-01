@@ -258,15 +258,16 @@ public final class WetTextureManager {
 		return output;
 	}
 
-	private static final int[] STAIN_RED = {150, 72, 210};
-	private static final int[] STAIN_GREEN = {138, 46, 184};
-	private static final int[] STAIN_BLUE = {120, 28, 116};
+	private static final int[] STAIN_RED = {150, 72, 210, 170};
+	private static final int[] STAIN_GREEN = {138, 46, 184, 190};
+	private static final int[] STAIN_BLUE = {120, 28, 116, 60};
 
 	private static float dirtStrength(byte role, StainKind kind) {
 		float base = switch (kind) {
 			case DUST -> 0.60F;
 			case MUD -> 0.75F;
 			case SAND -> 0.60F;
+			case SLIME -> 0.65F;
 		};
 		float material = switch (role) {
 			case SkinClassification.CLOTHES -> 1.0F;

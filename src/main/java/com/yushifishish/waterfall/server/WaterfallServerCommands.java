@@ -63,7 +63,8 @@ public final class WaterfallServerCommands {
 				.withStyle(ChatFormatting.GRAY), false);
 		int[] dirt = dirtPercentages(WaterfallServer.dirt(player));
 		source.sendSuccess(() -> Component.translatable("waterfall.command.status.dirt",
-				dirt[StainKind.DUST.index()], dirt[StainKind.MUD.index()], dirt[StainKind.SAND.index()])
+				dirt[StainKind.DUST.index()], dirt[StainKind.MUD.index()], dirt[StainKind.SAND.index()],
+				dirt[StainKind.SLIME.index()])
 				.withStyle(ChatFormatting.GRAY), false);
 		return 1;
 	}

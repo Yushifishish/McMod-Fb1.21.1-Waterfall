@@ -5,7 +5,8 @@ public enum BlockStainCategory {
 	DUST(1),
 	MUD(2),
 	SAND(4),
-	CLEANER(8);
+	SLIME(8),
+	CLEANER(16);
 
 	private final int bit;
 
@@ -17,4 +18,3 @@ public enum BlockStainCategory {
 		return this.bit;
 	}
 }
-

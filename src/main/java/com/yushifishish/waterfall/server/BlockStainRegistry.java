@@ -8,6 +8,8 @@ import com.yushifishish.waterfall.material.BlockStainCategory;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FarmBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.io.InputStreamReader;
@@ -34,6 +36,7 @@ public final class BlockStainRegistry {
 					case "dust" -> BlockStainCategory.DUST;
 					case "mud" -> BlockStainCategory.MUD;
 					case "sand" -> BlockStainCategory.SAND;
+					case "slime" -> BlockStainCategory.SLIME;
 					case "cleaner" -> BlockStainCategory.CLEANER;
 					default -> null;
 				};
@@ -57,7 +60,9 @@ public final class BlockStainRegistry {
 	}
 
 	public static BlockStainCategory get(BlockState state) {
+		if (state.getBlock() == Blocks.FARMLAND && state.getValue(FarmBlock.MOISTURE) > 0) {
+			return BlockStainCategory.MUD;
+		}
 		return CATEGORIES.getOrDefault(state.getBlock(), BlockStainCategory.DUST);
 	}
 }
-

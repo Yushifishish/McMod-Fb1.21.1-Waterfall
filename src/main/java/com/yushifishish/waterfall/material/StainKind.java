@@ -5,9 +5,10 @@ import com.yushifishish.waterfall.body.BodyPart;
 public enum StainKind {
 	DUST(0),
 	MUD(1),
-	SAND(2);
+	SAND(2),
+	SLIME(3);
 
-	public static final int COUNT = 3;
+	public static final int COUNT = 4;
 
 	private final int index;
 
@@ -22,5 +23,8 @@ public enum StainKind {
 	public int indexFor(BodyPart part) {
 		return part.index() * COUNT + this.index;
 	}
-}
 
+	public int bit() {
+		return 1 << this.index;
+	}
+}

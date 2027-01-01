@@ -60,7 +60,8 @@ public final class WaterfallCommands {
 				.withStyle(ChatFormatting.GRAY));
 		int[] dirt = ClientDirt.maxPercentages(minecraft.player.getUUID());
 		source.sendFeedback(Component.translatable("waterfall.command.status.dirt",
-				dirt[StainKind.DUST.index()], dirt[StainKind.MUD.index()], dirt[StainKind.SAND.index()])
+				dirt[StainKind.DUST.index()], dirt[StainKind.MUD.index()], dirt[StainKind.SAND.index()],
+				dirt[StainKind.SLIME.index()])
 				.withStyle(ChatFormatting.GRAY));
 		return 1;
 	}

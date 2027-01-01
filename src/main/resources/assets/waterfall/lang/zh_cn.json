@@ -44,7 +44,7 @@
   "waterfall.command.server.help4": "reload：重新读取服务端计时配置（OP）",
   "waterfall.command.status.header": "%s 的湿润状态",
   "waterfall.command.status.line": "头 %s%% · 躯干 %s%% · 左臂 %s%% · 右臂 %s%% · 左腿 %s%% · 右腿 %s%%",
-  "waterfall.command.status.dirt": "污渍：灰尘 %s%% · 泥类 %s%% · 沙类 %s%%",
+  "waterfall.command.status.dirt": "污渍：灰尘 %s%% · 泥类 %s%% · 沙类 %s%% · 粘液类 %s%%",
   "waterfall.command.status.none": "还没有收到服务器的效果状态",
   "waterfall.command.player_only": "该指令只能由玩家执行",
   "waterfall.command.cleared": "已清除 %s 的水湿和污渍",

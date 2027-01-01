@@ -124,7 +124,7 @@ public final class WaterfallServer {
 			for (StainKind kind : StainKind.values()) {
 				int index = kind.indexFor(BodyPart.values()[part]);
 				float value = dirt[index];
-				if ((bits & (1 << kind.index())) != 0) {
+				if ((bits & kind.bit()) != 0) {
 					value += elapsed / WaterfallConfig.dirtInContactSeconds();
 				}
 				if (water[part]) {

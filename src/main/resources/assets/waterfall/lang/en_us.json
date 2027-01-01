@@ -44,7 +44,7 @@
   "waterfall.command.server.help4": "reload: reread server timing config (OP)",
   "waterfall.command.status.header": "%s wetness",
   "waterfall.command.status.line": "Head %s%% · Torso %s%% · Left arm %s%% · Right arm %s%% · Left leg %s%% · Right leg %s%%",
-  "waterfall.command.status.dirt": "Stains: Dust %s%% · Mud %s%% · Sand %s%%",
+  "waterfall.command.status.dirt": "Stains: Dust %s%% · Mud %s%% · Sand %s%% · Slime %s%%",
   "waterfall.command.status.none": "No effect state from the server yet",
   "waterfall.command.player_only": "This command can only be run by a player",
   "waterfall.command.cleared": "Cleared wetness and stains for %s",
