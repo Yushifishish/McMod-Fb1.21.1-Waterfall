@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "waterfall",
+  "version": "${version}",
+  "name": "Waterfall",
+  "description": "Wetness and drying for vanilla player skins, with per-texel clothes/hair/skin control.",
+  "authors": [
+    "FishishOuO"
+  ],
+  "license": "MIT",
+  "icon": "assets/waterfall/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.yushifishish.waterfall.Waterfall"
+    ],
+    "client": [
+      "com.yushifishish.waterfall.client.WaterfallClient"
+    ],
+    "modmenu": [
+      "com.yushifishish.waterfall.client.ModMenuIntegration"
+    ]
+  },
+  "mixins": [
+    "waterfall.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "fabric-api": "*",
+    "minecraft": "~1.21.1",
+    "java": ">=21"
+  },
+  "suggests": {
+    "modmenu": "*"
+  }
+}
+
