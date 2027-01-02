@@ -12,6 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
@@ -30,15 +31,17 @@ public final class WetTextureManager {
 		final int sourceHash;
 		final long wetKey;
 		final long dirtKey;
+		final PlayerSkin.Model model;
 		final int tagVersion;
 		final int configVersion;
 
 		Entry(ResourceLocation texture, int sourceHash, long wetKey, long dirtKey,
-			  int tagVersion, int configVersion) {
+			  PlayerSkin.Model model, int tagVersion, int configVersion) {
 			this.texture = texture;
 			this.sourceHash = sourceHash;
 			this.wetKey = wetKey;
 			this.dirtKey = dirtKey;
+			this.model = model;
 			this.tagVersion = tagVersion;
 			this.configVersion = configVersion;
 		}
@@ -51,6 +54,7 @@ public final class WetTextureManager {
 	private static final Set<UUID> LOGGED_BUILT = ConcurrentHashMap.newKeySet();
 	private static final Set<UUID> LOGGED_THIRD_PERSON = ConcurrentHashMap.newKeySet();
 	private static final Set<UUID> LOGGED_HAND = ConcurrentHashMap.newKeySet();
+	private static final Set<UUID> LOGGED_TRANSLUCENT_BASE = ConcurrentHashMap.newKeySet();
 	private static int ticks;
 
 	private WetTextureManager() {
@@ -93,6 +97,8 @@ public final class WetTextureManager {
 		byte[] dirtLevels = ClientDirt.get(uuid);
 		long wetKey = wetKey(wetLevels);
 		long dirtKey = dirtKey(dirtLevels);
+		PlayerSkin playerSkin = player.getSkin();
+		PlayerSkin.Model model = playerSkin.model();
 		Entry entry = ACTIVE.get(uuid);
 		if (player == minecraft.player && (wetKey != 0 || dirtKey != 0) && LOGGED_STATE.add(uuid)) {
 			Waterfall.LOGGER.info("Client effect state for {}: wetKey={}, dirtKey={}", uuid, wetKey, dirtKey);
@@ -106,6 +112,7 @@ public final class WetTextureManager {
 		int tagVersion = ClientSkinTags.version(uuid);
 		int configVersion = WaterfallClientConfig.version();
 		if (entry != null && entry.wetKey == wetKey && entry.dirtKey == dirtKey
+				&& entry.model == model
 				&& entry.tagVersion == tagVersion
 				&& entry.configVersion == configVersion && !checkSkins) {
 			return;
@@ -113,7 +120,7 @@ public final class WetTextureManager {
 		if (entry == null && ticks % 5 != 0 && !checkSkins) {
 			return;
 		}
-		NativeImage source = SkinImages.load(player.getSkin());
+		NativeImage source = SkinImages.load(playerSkin);
 		if (source == null) {
 			if (LOGGED_SOURCE_MISSING.add(uuid)) {
 				Waterfall.LOGGER.info("Effect texture waiting for readable skin: {}", uuid);
@@ -121,7 +128,7 @@ public final class WetTextureManager {
 			return;
 		}
 		try {
-			SkinClassification classification = SkinClassification.create(source);
+			SkinClassification classification = SkinClassification.create(source, model);
 			if (classification == null) {
 				if (LOGGED_BAD_SKIN.add(uuid)) {
 					Waterfall.LOGGER.info("Effect texture skipped: unsupported skin layout {}x{} for {}",
@@ -130,7 +137,7 @@ public final class WetTextureManager {
 				return;
 			}
 			if (entry != null && entry.sourceHash == classification.skinHash && entry.wetKey == wetKey
-					&& entry.dirtKey == dirtKey
+					&& entry.dirtKey == dirtKey && entry.model == model
 					&& entry.tagVersion == tagVersion && entry.configVersion == configVersion) {
 				return;
 			}
@@ -147,7 +154,7 @@ public final class WetTextureManager {
 			}
 			textureManager.register(textureId, new DynamicTexture(effectImage));
 			ACTIVE.put(uuid, new Entry(textureId, classification.skinHash, wetKey, dirtKey,
-					tagVersion, configVersion));
+					model, tagVersion, configVersion));
 			if (LOGGED_BUILT.add(uuid)) {
 				Waterfall.LOGGER.info("Effect texture ready for {} (wetKey={}, dirtKey={})",
 						uuid, wetKey, dirtKey);
@@ -251,6 +258,10 @@ public final class WetTextureManager {
 								blue = Math.round(blue * (1.0F - highlight) + 238.0F * highlight);
 							}
 						}
+						if (wetRole == SkinClassification.CLOTHES) {
+							alpha = Math.round(alpha * (1.0F - wetness
+									* WaterfallClientConfig.clothesTransparencyPercent / 100.0F));
+						}
 					}
 				}
 				if (dirtVisible) {
@@ -314,6 +325,7 @@ public final class WetTextureManager {
 		LOGGED_BUILT.clear();
 		LOGGED_THIRD_PERSON.clear();
 		LOGGED_HAND.clear();
+		LOGGED_TRANSLUCENT_BASE.clear();
 		if (ACTIVE.isEmpty()) {
 			return;
 		}
@@ -333,6 +345,12 @@ public final class WetTextureManager {
 	public static void logFirstPersonUse(UUID uuid) {
 		if (LOGGED_HAND.add(uuid)) {
 			Waterfall.LOGGER.info("First-person hand renderer is using effect texture for {}", uuid);
+		}
+	}
+
+	public static void logTranslucentBaseUse(UUID uuid) {
+		if (LOGGED_TRANSLUCENT_BASE.add(uuid)) {
+			Waterfall.LOGGER.info("Translucent base render type is active for {}", uuid);
 		}
 	}
 

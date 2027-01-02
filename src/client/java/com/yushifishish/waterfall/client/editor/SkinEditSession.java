@@ -83,7 +83,16 @@ public final class SkinEditSession implements AutoCloseable {
 	}
 
 	public NativeImage previewImage() {
-		return SkinImages.copy(this.source);
+		NativeImage preview = SkinImages.copy(this.source);
+		for (int y = 0; y < this.classification.height; y++) {
+			for (int x = 0; x < this.classification.width; x++) {
+				int index = y * this.classification.width + x;
+				if (!this.classification.opaque[index] || this.classification.partMask[index] == 0) {
+					preview.setPixelRGBA(x, y, 0);
+				}
+			}
+		}
+		return preview;
 	}
 
 	public boolean paintable(int x, int y) {
@@ -174,6 +183,7 @@ public final class SkinEditSession implements AutoCloseable {
 		for (int y = 0; y < this.classification.height; y++) {
 			for (int x = 0; x < this.classification.width; x++) {
 				int index = y * this.classification.width + x;
+				overlay.setPixelRGBA(x, y, 0);
 				if (!this.classification.opaque[index] || this.classification.partMask[index] == 0) {
 					continue;
 				}

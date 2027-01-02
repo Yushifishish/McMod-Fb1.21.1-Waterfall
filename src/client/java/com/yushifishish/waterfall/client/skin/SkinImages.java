@@ -39,9 +39,9 @@ public final class SkinImages {
 		NativeImage pixels = texturePixels(texture);
 		if (pixels != null) {
 			if (REPORTED_READ.add(skin.texture().toString())) {
-				Waterfall.LOGGER.info("Skin image read: {} via {} ({}x{})",
+				Waterfall.LOGGER.info("Skin image read: {} via {} ({}x{}), model {}",
 						skin.texture(), texture == null ? "null" : texture.getClass().getName(),
-						pixels.getWidth(), pixels.getHeight());
+						pixels.getWidth(), pixels.getHeight(), skin.model());
 			}
 			if (pixels.getWidth() > SkinTagLimits.MAX_DIMENSION
 					|| pixels.getHeight() > SkinTagLimits.MAX_DIMENSION) {
@@ -57,8 +57,8 @@ public final class SkinImages {
 				return null;
 			}
 			if (REPORTED_READ.add(skin.texture().toString())) {
-				Waterfall.LOGGER.info("Skin image read: {} via HttpTexture cache file ({}x{})",
-						skin.texture(), cachedPixels.getWidth(), cachedPixels.getHeight());
+				Waterfall.LOGGER.info("Skin image read: {} via HttpTexture cache file ({}x{}), model {}",
+						skin.texture(), cachedPixels.getWidth(), cachedPixels.getHeight(), skin.model());
 			}
 			return cachedPixels;
 		}
@@ -73,8 +73,8 @@ public final class SkinImages {
 						return null;
 					}
 					if (REPORTED_READ.add(skin.texture().toString())) {
-						Waterfall.LOGGER.info("Skin image read: {} via ResourceManager ({}x{})",
-								skin.texture(), image.getWidth(), image.getHeight());
+						Waterfall.LOGGER.info("Skin image read: {} via ResourceManager ({}x{}), model {}",
+								skin.texture(), image.getWidth(), image.getHeight(), skin.model());
 					}
 					return image;
 				}
@@ -84,8 +84,8 @@ public final class SkinImages {
 			// the original texture; the texture manager retries later.
 		}
 		if (REPORTED_MISSING.add(skin.texture().toString())) {
-			Waterfall.LOGGER.info("Skin image NOT readable: {} (texture class {})",
-					skin.texture(), texture == null ? "null" : texture.getClass().getName());
+			Waterfall.LOGGER.info("Skin image NOT readable: {} (texture class {}, model {})",
+					skin.texture(), texture == null ? "null" : texture.getClass().getName(), skin.model());
 		}
 		return null;
 	}

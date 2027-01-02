@@ -9,6 +9,7 @@ import com.yushifishish.waterfall.client.skin.SkinClassification;
 import com.yushifishish.waterfall.client.skin.SkinImages;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.network.chat.Component;
@@ -209,7 +210,6 @@ public class WaterfallScreen extends Screen {
 
 		graphics.fill(this.previewX - 2, this.previewY - 2,
 				this.previewX + this.previewWidth + 2, this.previewY + this.previewHeight + 2, 0xFF2A2F39);
-		this.renderCheckerboard(graphics);
 		this.refreshOverlay(false);
 		if (this.previewId != null) {
 			graphics.blit(this.previewId, this.previewX, this.previewY, this.previewWidth, this.previewHeight,
@@ -235,18 +235,6 @@ public class WaterfallScreen extends Screen {
 			graphics.fill(cellX, cellY + cellHeight - 1, cellX + cellWidth, cellY + cellHeight, color);
 			graphics.fill(cellX, cellY, cellX + 1, cellY + cellHeight, color);
 			graphics.fill(cellX + cellWidth - 1, cellY, cellX + cellWidth, cellY + cellHeight, color);
-		}
-	}
-
-	private void renderCheckerboard(GuiGraphics graphics) {
-		int cell = Math.max(4, Math.min(this.previewWidth, this.previewHeight) / 12);
-		for (int y = 0; y < this.previewHeight; y += cell) {
-			for (int x = 0; x < this.previewWidth; x += cell) {
-				int x1 = Math.min(this.previewX + this.previewWidth, this.previewX + x + cell);
-				int y1 = Math.min(this.previewY + this.previewHeight, this.previewY + y + cell);
-				int color = ((x / cell + y / cell) & 1) == 0 ? 0xFF232833 : 0xFF181C24;
-				graphics.fill(this.previewX + x, this.previewY + y, x1, y1, color);
-			}
 		}
 	}
 
@@ -342,11 +330,12 @@ public class WaterfallScreen extends Screen {
 			return;
 		}
 		this.lastLoadAttempt = now;
-		NativeImage source = SkinImages.load(this.minecraft.player.getSkin());
+		PlayerSkin skin = this.minecraft.player.getSkin();
+		NativeImage source = SkinImages.load(skin);
 		if (source == null) {
 			return;
 		}
-		SkinClassification classification = SkinClassification.create(source);
+		SkinClassification classification = SkinClassification.create(source, skin.model());
 		if (classification == null) {
 			source.close();
 			this.unsupported = true;

@@ -3,6 +3,7 @@ package com.yushifishish.waterfall.client.skin;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.yushifishish.waterfall.body.BodyPart;
 import com.yushifishish.waterfall.material.SkinTagLimits;
+import net.minecraft.client.resources.PlayerSkin;
 import com.yushifishish.waterfall.material.StainKind;
 
 import java.util.Arrays;
@@ -10,10 +11,11 @@ import java.util.Map;
 
 /**
  * Maps every occupied skin texel to a body part, an allowed/forbidden flag and
- * an automatically inferred material. The wetness safety mask is deliberately
- * not overridable: the torso base layer (chest, crotch, hips and inner
- * clothing) never gets wet. Stains use the separate dirt role, so they can
- * still appear on those pixels. The face and hair use the head UV area.
+ * an automatically inferred material. Only the narrow torso/leg junction is
+ * excluded from wetness and wet transparency; the rest of the skin can get wet
+ * and clothing can become translucent. Stains use the separate dirt role.
+ * Pixels outside the standard UV layout for the current skin model are
+ * ignored, including anything hidden in unused texture areas.
  */
 public final class SkinClassification {
 	public static final byte NONE = 0;
@@ -47,7 +49,7 @@ public final class SkinClassification {
 		this.opaque = opaque;
 	}
 
-	public static SkinClassification create(NativeImage image) {
+	public static SkinClassification create(NativeImage image, PlayerSkin.Model model) {
 		int width = image.getWidth();
 		int height = image.getHeight();
 		if (width < 64 || width > SkinTagLimits.MAX_DIMENSION || width % 64 != 0) {
@@ -58,6 +60,7 @@ public final class SkinClassification {
 		if (!legacy && height != 64 * factor) {
 			return null;
 		}
+		boolean slim = !legacy && model == PlayerSkin.Model.SLIM;
 		int cells = width * height;
 		byte[] autoRole = new byte[cells];
 		byte[] partMask = new byte[cells];
@@ -100,13 +103,13 @@ public final class SkinClassification {
 		fill(autoRole, partMask, allowed, width, factor, 48, 8, 8, 8, HAIR, head, true);
 		fill(autoRole, partMask, allowed, width, factor, 56, 8, 8, 8, HAIR, head, true);
 
-		// Torso base: always blocked by the safety mask. Torso outer: jacket.
-		fill(autoRole, partMask, allowed, width, factor, 20, 16, 8, 4, CLOTHES, torso, false);
-		fill(autoRole, partMask, allowed, width, factor, 28, 16, 8, 4, CLOTHES, torso, false);
-		fill(autoRole, partMask, allowed, width, factor, 16, 20, 4, 12, CLOTHES, torso, false);
-		fill(autoRole, partMask, allowed, width, factor, 20, 20, 8, 12, CLOTHES, torso, false);
-		fill(autoRole, partMask, allowed, width, factor, 28, 20, 4, 12, CLOTHES, torso, false);
-		fill(autoRole, partMask, allowed, width, factor, 32, 20, 8, 12, CLOTHES, torso, false);
+		// Torso base and outer layer.
+		fill(autoRole, partMask, allowed, width, factor, 20, 16, 8, 4, CLOTHES, torso, true);
+		fill(autoRole, partMask, allowed, width, factor, 28, 16, 8, 4, CLOTHES, torso, true);
+		fill(autoRole, partMask, allowed, width, factor, 16, 20, 4, 12, CLOTHES, torso, true);
+		fill(autoRole, partMask, allowed, width, factor, 20, 20, 8, 12, CLOTHES, torso, true);
+		fill(autoRole, partMask, allowed, width, factor, 28, 20, 4, 12, CLOTHES, torso, true);
+		fill(autoRole, partMask, allowed, width, factor, 32, 20, 8, 12, CLOTHES, torso, true);
 
 		if (!legacy) {
 			fill(autoRole, partMask, allowed, width, factor, 20, 32, 8, 4, CLOTHES, torso, true);
@@ -185,6 +188,40 @@ public final class SkinClassification {
 			}
 		}
 
+		// The torso/leg junction is the only area that must remain opaque.
+		protect(allowed, width, factor, 28, 16, 8, 4); // torso bottom
+		protect(allowed, width, factor, 16, 30, 4, 2);
+		protect(allowed, width, factor, 20, 30, 8, 2);
+		protect(allowed, width, factor, 28, 30, 4, 2);
+		protect(allowed, width, factor, 32, 30, 8, 2);
+		protect(allowed, width, factor, 4, 16, 4, 4); // right leg top
+		protect(allowed, width, factor, 0, 20, 16, 2);
+		if (!legacy) {
+			protect(allowed, width, factor, 20, 48, 4, 4); // left leg top
+			protect(allowed, width, factor, 16, 52, 16, 2);
+			protect(allowed, width, factor, 28, 32, 8, 4); // outer torso bottom
+			protect(allowed, width, factor, 16, 46, 4, 2);
+			protect(allowed, width, factor, 20, 46, 8, 2);
+			protect(allowed, width, factor, 28, 46, 4, 2);
+			protect(allowed, width, factor, 32, 46, 8, 2);
+			protect(allowed, width, factor, 4, 32, 4, 4); // outer right leg top
+			protect(allowed, width, factor, 0, 36, 16, 2);
+			protect(allowed, width, factor, 4, 48, 4, 4); // outer left leg top
+			protect(allowed, width, factor, 0, 52, 16, 2);
+		}
+
+		if (slim) {
+			// The extra classic-arm columns are not used by the slim AABB.
+			clearParts(autoRole, partMask, width, factor, 50, 16, 2, 4);
+			clearParts(autoRole, partMask, width, factor, 54, 20, 2, 12);
+			clearParts(autoRole, partMask, width, factor, 50, 32, 2, 4);
+			clearParts(autoRole, partMask, width, factor, 54, 36, 2, 12);
+			clearParts(autoRole, partMask, width, factor, 42, 48, 2, 4);
+			clearParts(autoRole, partMask, width, factor, 46, 52, 2, 12);
+			clearParts(autoRole, partMask, width, factor, 58, 48, 2, 4);
+			clearParts(autoRole, partMask, width, factor, 62, 52, 2, 12);
+		}
+
 		for (int i = 0; i < cells; i++) {
 			if (partMask[i] == 0) {
 				allowed[i] = false;
@@ -231,6 +268,26 @@ public final class SkinClassification {
 				if (!safe) {
 					allowed[index] = false;
 				}
+			}
+		}
+	}
+
+	private static void protect(boolean[] allowed, int width, int factor,
+								int x, int y, int rectWidth, int rectHeight) {
+		for (int yy = y * factor; yy < (y + rectHeight) * factor; yy++) {
+			for (int xx = x * factor; xx < (x + rectWidth) * factor; xx++) {
+				allowed[yy * width + xx] = false;
+			}
+		}
+	}
+
+	private static void clearParts(byte[] autoRole, byte[] partMask, int width, int factor,
+								   int x, int y, int rectWidth, int rectHeight) {
+		for (int yy = y * factor; yy < (y + rectHeight) * factor; yy++) {
+			for (int xx = x * factor; xx < (x + rectWidth) * factor; xx++) {
+				int index = yy * width + xx;
+				partMask[index] = 0;
+				autoRole[index] = 0;
 			}
 		}
 	}

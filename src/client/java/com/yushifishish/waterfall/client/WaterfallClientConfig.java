@@ -17,11 +17,14 @@ public final class WaterfallClientConfig {
 	public static final int DEFAULT_CLOTHES = 45;
 	public static final int DEFAULT_HAIR = 30;
 	public static final int DEFAULT_SKIN = 10;
+	public static final int DEFAULT_CLOTHES_TRANSPARENCY = 55;
+	public static final int CLOTHES_TRANSPARENCY_MAX = 90;
 
 	public static boolean enabled = true;
 	public static int clothesDarkeningPercent = DEFAULT_CLOTHES;
 	public static int hairDarkeningPercent = DEFAULT_HAIR;
 	public static int skinDarkeningPercent = DEFAULT_SKIN;
+	public static int clothesTransparencyPercent = DEFAULT_CLOTHES_TRANSPARENCY;
 	public static boolean droplets = true;
 	public static boolean particles = true;
 
@@ -35,6 +38,7 @@ public final class WaterfallClientConfig {
 		clothesDarkeningPercent = DEFAULT_CLOTHES;
 		hairDarkeningPercent = DEFAULT_HAIR;
 		skinDarkeningPercent = DEFAULT_SKIN;
+		clothesTransparencyPercent = DEFAULT_CLOTHES_TRANSPARENCY;
 		droplets = true;
 		particles = true;
 		Path path = path();
@@ -55,6 +59,8 @@ public final class WaterfallClientConfig {
 						DEFAULT_HAIR, 0, HAIR_MAX);
 				skinDarkeningPercent = readInt(object, "skinDarkeningPercent",
 						DEFAULT_SKIN, 0, SKIN_MAX);
+				clothesTransparencyPercent = readInt(object, "clothesTransparencyPercent",
+						DEFAULT_CLOTHES_TRANSPARENCY, 0, CLOTHES_TRANSPARENCY_MAX);
 				droplets = readBoolean(object, "droplets", true);
 				particles = readBoolean(object, "particles", true);
 			}
@@ -71,6 +77,7 @@ public final class WaterfallClientConfig {
 		object.addProperty("clothesDarkeningPercent", clothesDarkeningPercent);
 		object.addProperty("hairDarkeningPercent", hairDarkeningPercent);
 		object.addProperty("skinDarkeningPercent", skinDarkeningPercent);
+		object.addProperty("clothesTransparencyPercent", clothesTransparencyPercent);
 		object.addProperty("droplets", droplets);
 		object.addProperty("particles", particles);
 		try {
@@ -118,4 +125,3 @@ public final class WaterfallClientConfig {
 		}
 	}
 }
-
