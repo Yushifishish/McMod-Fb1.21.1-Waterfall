@@ -28,6 +28,7 @@ public abstract class AbstractClientPlayerMixin {
 		if (wetTexture == null || original == null) {
 			return;
 		}
+		WetTextureManager.logFirstPersonUse(uuid);
 		callback.setReturnValue(new PlayerSkin(wetTexture, original.textureUrl(),
 				original.capeTexture(), original.elytraTexture(), original.model(), original.secure()));
 	}

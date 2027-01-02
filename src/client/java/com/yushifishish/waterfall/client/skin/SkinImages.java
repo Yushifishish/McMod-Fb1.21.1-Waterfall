@@ -1,6 +1,7 @@
 package com.yushifishish.waterfall.client.skin;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.yushifishish.waterfall.Waterfall;
 import com.yushifishish.waterfall.material.SkinTagLimits;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
@@ -13,8 +14,13 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class SkinImages {
+	private static final Set<String> REPORTED_READ = ConcurrentHashMap.newKeySet();
+	private static final Set<String> REPORTED_MISSING = ConcurrentHashMap.newKeySet();
+
 	private SkinImages() {
 	}
 
@@ -30,6 +36,11 @@ public final class SkinImages {
 		AbstractTexture texture = minecraft.getTextureManager().getTexture(skin.texture());
 		NativeImage pixels = texturePixels(texture);
 		if (pixels != null) {
+			if (REPORTED_READ.add(skin.texture().toString())) {
+				Waterfall.LOGGER.info("Skin image read: {} via {} ({}x{})",
+						skin.texture(), texture == null ? "null" : texture.getClass().getName(),
+						pixels.getWidth(), pixels.getHeight());
+			}
 			if (pixels.getWidth() > SkinTagLimits.MAX_DIMENSION
 					|| pixels.getHeight() > SkinTagLimits.MAX_DIMENSION) {
 				return null;
@@ -46,12 +57,20 @@ public final class SkinImages {
 						image.close();
 						return null;
 					}
+					if (REPORTED_READ.add(skin.texture().toString())) {
+						Waterfall.LOGGER.info("Skin image read: {} via ResourceManager ({}x{})",
+								skin.texture(), image.getWidth(), image.getHeight());
+					}
 					return image;
 				}
 			}
 		} catch (Exception ignored) {
 			// A crop or HttpTexture that is not ready yet simply falls back to
 			// the original texture; the texture manager retries later.
+		}
+		if (REPORTED_MISSING.add(skin.texture().toString())) {
+			Waterfall.LOGGER.info("Skin image NOT readable: {} (texture class {})",
+					skin.texture(), texture == null ? "null" : texture.getClass().getName());
 		}
 		return null;
 	}

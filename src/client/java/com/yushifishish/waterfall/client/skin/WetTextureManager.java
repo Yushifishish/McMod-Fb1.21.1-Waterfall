@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class WetTextureManager {
 	private static final class Entry {
@@ -44,6 +45,12 @@ public final class WetTextureManager {
 	}
 
 	private static final Map<UUID, Entry> ACTIVE = new HashMap<>();
+	private static final Set<UUID> LOGGED_STATE = ConcurrentHashMap.newKeySet();
+	private static final Set<UUID> LOGGED_SOURCE_MISSING = ConcurrentHashMap.newKeySet();
+	private static final Set<UUID> LOGGED_BAD_SKIN = ConcurrentHashMap.newKeySet();
+	private static final Set<UUID> LOGGED_BUILT = ConcurrentHashMap.newKeySet();
+	private static final Set<UUID> LOGGED_THIRD_PERSON = ConcurrentHashMap.newKeySet();
+	private static final Set<UUID> LOGGED_HAND = ConcurrentHashMap.newKeySet();
 	private static int ticks;
 
 	private WetTextureManager() {
@@ -87,6 +94,9 @@ public final class WetTextureManager {
 		long wetKey = wetKey(wetLevels);
 		long dirtKey = dirtKey(dirtLevels);
 		Entry entry = ACTIVE.get(uuid);
+		if (player == minecraft.player && (wetKey != 0 || dirtKey != 0) && LOGGED_STATE.add(uuid)) {
+			Waterfall.LOGGER.info("Client effect state for {}: wetKey={}, dirtKey={}", uuid, wetKey, dirtKey);
+		}
 		if (!WaterfallClientConfig.enabled || (wetKey == 0 && dirtKey == 0)) {
 			if (entry != null) {
 				remove(uuid, minecraft);
@@ -105,11 +115,18 @@ public final class WetTextureManager {
 		}
 		NativeImage source = SkinImages.load(player.getSkin());
 		if (source == null) {
+			if (LOGGED_SOURCE_MISSING.add(uuid)) {
+				Waterfall.LOGGER.info("Effect texture waiting for readable skin: {}", uuid);
+			}
 			return;
 		}
 		try {
 			SkinClassification classification = SkinClassification.create(source);
 			if (classification == null) {
+				if (LOGGED_BAD_SKIN.add(uuid)) {
+					Waterfall.LOGGER.info("Effect texture skipped: unsupported skin layout {}x{} for {}",
+							source.getWidth(), source.getHeight(), uuid);
+				}
 				return;
 			}
 			if (entry != null && entry.sourceHash == classification.skinHash && entry.wetKey == wetKey
@@ -131,6 +148,10 @@ public final class WetTextureManager {
 			textureManager.register(textureId, new DynamicTexture(effectImage));
 			ACTIVE.put(uuid, new Entry(textureId, classification.skinHash, wetKey, dirtKey,
 					tagVersion, configVersion));
+			if (LOGGED_BUILT.add(uuid)) {
+				Waterfall.LOGGER.info("Effect texture ready for {} (wetKey={}, dirtKey={})",
+						uuid, wetKey, dirtKey);
+			}
 		} catch (RuntimeException exception) {
 			Waterfall.LOGGER.warn("Could not rebuild effect skin for {}", uuid, exception);
 		} finally {
@@ -287,6 +308,12 @@ public final class WetTextureManager {
 	}
 
 	public static void clear() {
+		LOGGED_STATE.clear();
+		LOGGED_SOURCE_MISSING.clear();
+		LOGGED_BAD_SKIN.clear();
+		LOGGED_BUILT.clear();
+		LOGGED_THIRD_PERSON.clear();
+		LOGGED_HAND.clear();
 		if (ACTIVE.isEmpty()) {
 			return;
 		}
@@ -295,6 +322,18 @@ public final class WetTextureManager {
 			textureManager.release(entry.texture);
 		}
 		ACTIVE.clear();
+	}
+
+	public static void logThirdPersonUse(UUID uuid) {
+		if (LOGGED_THIRD_PERSON.add(uuid)) {
+			Waterfall.LOGGER.info("Third-person renderer is using effect texture for {}", uuid);
+		}
+	}
+
+	public static void logFirstPersonUse(UUID uuid) {
+		if (LOGGED_HAND.add(uuid)) {
+			Waterfall.LOGGER.info("First-person hand renderer is using effect texture for {}", uuid);
+		}
 	}
 
 	private static void remove(UUID uuid, Minecraft minecraft) {

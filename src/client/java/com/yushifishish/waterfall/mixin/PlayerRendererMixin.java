@@ -24,6 +24,7 @@ public abstract class PlayerRendererMixin {
 										 CallbackInfoReturnable<ResourceLocation> callback) {
 		ResourceLocation texture = WetTextureManager.textureFor(player.getUUID());
 		if (texture != null) {
+			WetTextureManager.logThirdPersonUse(player.getUUID());
 			callback.setReturnValue(texture);
 		}
 	}
