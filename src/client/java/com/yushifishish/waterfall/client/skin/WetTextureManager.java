@@ -299,6 +299,7 @@ public final class WetTextureManager {
 
 							float detail = 1.0F + WaterfallClientConfig.clothesDetailPercent / 100.0F
 									* wetness * (originalLuma - 0.5F) * 1.5F;
+							detail = Math.min(1.0F, detail);
 							int targetRed;
 							int targetGreen;
 							int targetBlue;
@@ -328,7 +329,9 @@ public final class WetTextureManager {
 				if (dirtVisible) {
 					for (StainKind kind : StainKind.values()) {
 						float level = classification.dirtFor(index, dirtLevels, kind);
-						float amount = (float) Math.pow(level, 0.30F) * dirtStrength(dirtRole, kind);
+						float amount = (float) Math.pow(level, 0.30F) * dirtStrength(dirtRole, kind)
+								* dirtTexelVariation(x, y);
+						amount = Math.min(1.0F, amount);
 						if (amount <= 0.0F) {
 							continue;
 						}
@@ -358,17 +361,24 @@ public final class WetTextureManager {
 	private static float dirtStrength(byte role, StainKind kind) {
 		float base = switch (kind) {
 			case DUST -> 0.92F;
-			case MUD -> 0.82F;
-			case SAND -> 0.78F;
-			case SLIME -> 0.78F;
+			case MUD -> 0.90F;
+			case SAND -> 0.84F;
+			case SLIME -> 0.86F;
 		};
 		float material = switch (role) {
 			case SkinClassification.CLOTHES -> 1.0F;
-			case SkinClassification.HAIR -> 0.92F;
-			case SkinClassification.SKIN -> 0.86F;
+			case SkinClassification.HAIR -> 0.74F;
+			case SkinClassification.SKIN -> 0.60F;
 			default -> 0.0F;
 		};
 		return base * material;
+	}
+
+	private static float dirtTexelVariation(int x, int y) {
+		int hash = x * 374761393 + y * 668265263;
+		hash = (hash ^ (hash >>> 13)) * 1274126177;
+		hash ^= hash >>> 16;
+		return 0.87F + (hash & 0xFF) * (0.26F / 255.0F);
 	}
 
 	private static int mix(int base, int target, float amount) {
