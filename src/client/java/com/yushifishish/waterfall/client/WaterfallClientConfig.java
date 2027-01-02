@@ -14,17 +14,16 @@ public final class WaterfallClientConfig {
 	public static final int CLOTHES_MAX = 70;
 	public static final int HAIR_MAX = 60;
 	public static final int SKIN_MAX = 40;
-	public static final int DEFAULT_CLOTHES = 45;
+	private static final int CONFIG_SCHEMA = 2;
+	public static final int DEFAULT_CLOTHES = 7;
 	public static final int DEFAULT_HAIR = 30;
 	public static final int DEFAULT_SKIN = 10;
-	public static final int DEFAULT_CLOTHES_REVEAL = 60;
-	public static final int DEFAULT_CLOTHES_DETAIL = 60;
-	public static final int DEFAULT_CLOTHES_THICKNESS_BIAS = 60;
-	public static final int DEFAULT_CLOTHES_SATURATION = 25;
-	public static final int DEFAULT_CLOTHES_SHEEN = 15;
+	public static final int DEFAULT_CLOTHES_REVEAL = 100;
+	public static final int DEFAULT_CLOTHES_DETAIL = 37;
+	public static final int DEFAULT_CLOTHES_SATURATION = 2;
+	public static final int DEFAULT_CLOTHES_SHEEN = 4;
 	public static final int CLOTHES_REVEAL_MAX = 100;
 	public static final int CLOTHES_DETAIL_MAX = 100;
-	public static final int CLOTHES_THICKNESS_BIAS_MAX = 100;
 	public static final int CLOTHES_SATURATION_MAX = 100;
 	public static final int CLOTHES_SHEEN_MAX = 100;
 
@@ -34,7 +33,6 @@ public final class WaterfallClientConfig {
 	public static int skinDarkeningPercent = DEFAULT_SKIN;
 	public static int clothesRevealPercent = DEFAULT_CLOTHES_REVEAL;
 	public static int clothesDetailPercent = DEFAULT_CLOTHES_DETAIL;
-	public static int clothesThicknessBiasPercent = DEFAULT_CLOTHES_THICKNESS_BIAS;
 	public static int clothesSaturationPercent = DEFAULT_CLOTHES_SATURATION;
 	public static int clothesSheenPercent = DEFAULT_CLOTHES_SHEEN;
 	public static boolean droplets = true;
@@ -52,7 +50,6 @@ public final class WaterfallClientConfig {
 		skinDarkeningPercent = DEFAULT_SKIN;
 		clothesRevealPercent = DEFAULT_CLOTHES_REVEAL;
 		clothesDetailPercent = DEFAULT_CLOTHES_DETAIL;
-		clothesThicknessBiasPercent = DEFAULT_CLOTHES_THICKNESS_BIAS;
 		clothesSaturationPercent = DEFAULT_CLOTHES_SATURATION;
 		clothesSheenPercent = DEFAULT_CLOTHES_SHEEN;
 		droplets = true;
@@ -76,25 +73,26 @@ public final class WaterfallClientConfig {
 						DEFAULT_HAIR, 0, HAIR_MAX);
 				skinDarkeningPercent = readInt(object, "skinDarkeningPercent",
 						DEFAULT_SKIN, 0, SKIN_MAX);
-				if (!object.has("clothesRevealPercent")
-						|| !object.has("clothesDetailPercent")
-						|| !object.has("clothesThicknessBiasPercent")
-						|| !object.has("clothesSaturationPercent")
-						|| !object.has("clothesSheenPercent")) {
-					migrateConfig = true;
-				}
+				int schema = readInt(object, "configSchema", 1, 0, 100);
 				clothesRevealPercent = readInt(object, "clothesRevealPercent",
 						DEFAULT_CLOTHES_REVEAL, 0, CLOTHES_REVEAL_MAX);
 				clothesDetailPercent = readInt(object, "clothesDetailPercent",
 						DEFAULT_CLOTHES_DETAIL, 0, CLOTHES_DETAIL_MAX);
-				clothesThicknessBiasPercent = readInt(object, "clothesThicknessBiasPercent",
-						DEFAULT_CLOTHES_THICKNESS_BIAS, 0, CLOTHES_THICKNESS_BIAS_MAX);
 				clothesSaturationPercent = readInt(object, "clothesSaturationPercent",
 						DEFAULT_CLOTHES_SATURATION, 0, CLOTHES_SATURATION_MAX);
 				clothesSheenPercent = readInt(object, "clothesSheenPercent",
 						DEFAULT_CLOTHES_SHEEN, 0, CLOTHES_SHEEN_MAX);
 				droplets = readBoolean(object, "droplets", true);
 				particles = readBoolean(object, "particles", true);
+				if (schema < CONFIG_SCHEMA) {
+					clothesDarkeningPercent = DEFAULT_CLOTHES;
+					clothesRevealPercent = DEFAULT_CLOTHES_REVEAL;
+					clothesDetailPercent = DEFAULT_CLOTHES_DETAIL;
+					clothesSaturationPercent = DEFAULT_CLOTHES_SATURATION;
+					clothesSheenPercent = DEFAULT_CLOTHES_SHEEN;
+					droplets = true;
+					migrateConfig = true;
+				}
 			}
 		} catch (Exception exception) {
 			Waterfall.LOGGER.warn("Could not read client config", exception);
@@ -108,13 +106,13 @@ public final class WaterfallClientConfig {
 	public static void save() {
 		Path path = path();
 		JsonObject object = new JsonObject();
+		object.addProperty("configSchema", CONFIG_SCHEMA);
 		object.addProperty("enabled", enabled);
 		object.addProperty("clothesDarkeningPercent", clothesDarkeningPercent);
 		object.addProperty("hairDarkeningPercent", hairDarkeningPercent);
 		object.addProperty("skinDarkeningPercent", skinDarkeningPercent);
 		object.addProperty("clothesRevealPercent", clothesRevealPercent);
 		object.addProperty("clothesDetailPercent", clothesDetailPercent);
-		object.addProperty("clothesThicknessBiasPercent", clothesThicknessBiasPercent);
 		object.addProperty("clothesSaturationPercent", clothesSaturationPercent);
 		object.addProperty("clothesSheenPercent", clothesSheenPercent);
 		object.addProperty("droplets", droplets);

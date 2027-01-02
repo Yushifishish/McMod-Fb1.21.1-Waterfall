@@ -14,10 +14,9 @@ import java.util.Map;
 
 /**
  * Maps every occupied skin texel to a body part, an allowed/forbidden flag and
- * an automatically inferred material. Only the narrow torso/leg junction is
- * excluded from wetness and clothing see-through; the rest of the skin can get
- * wet and clothing can mix toward the detected skin tone. Stains use the
- * separate dirt role.
+ * an automatically inferred material. Only the narrowest torso/leg junction is
+ * kept from showing flesh; it still gets wet, but clothing there reveals white
+ * instead of the detected skin tone. Stains use the separate dirt role.
  * Pixels outside the standard UV layout for the current skin model are
  * ignored, including anything hidden in unused texture areas.
  */
@@ -206,26 +205,27 @@ public final class SkinClassification {
 			}
 		}
 
-		// The torso/leg junction is the only area that must remain opaque.
+		// The torso/leg junction is the only area that must avoid flesh tone.
+		// Only the top/bottom caps and one-texel seam remain protected.
 		protect(allowed, width, factor, 28, 16, 8, 4); // torso bottom
-		protect(allowed, width, factor, 16, 30, 4, 2);
-		protect(allowed, width, factor, 20, 30, 8, 2);
-		protect(allowed, width, factor, 28, 30, 4, 2);
-		protect(allowed, width, factor, 32, 30, 8, 2);
+		protect(allowed, width, factor, 16, 31, 4, 1);
+		protect(allowed, width, factor, 20, 31, 8, 1);
+		protect(allowed, width, factor, 28, 31, 4, 1);
+		protect(allowed, width, factor, 32, 31, 8, 1);
 		protect(allowed, width, factor, 4, 16, 4, 4); // right leg top
-		protect(allowed, width, factor, 0, 20, 16, 2);
+		protect(allowed, width, factor, 0, 20, 16, 1);
 		if (!legacy) {
 			protect(allowed, width, factor, 20, 48, 4, 4); // left leg top
-			protect(allowed, width, factor, 16, 52, 16, 2);
+			protect(allowed, width, factor, 16, 52, 16, 1);
 			protect(allowed, width, factor, 28, 32, 8, 4); // outer torso bottom
-			protect(allowed, width, factor, 16, 46, 4, 2);
-			protect(allowed, width, factor, 20, 46, 8, 2);
-			protect(allowed, width, factor, 28, 46, 4, 2);
-			protect(allowed, width, factor, 32, 46, 8, 2);
+			protect(allowed, width, factor, 16, 47, 4, 1);
+			protect(allowed, width, factor, 20, 47, 8, 1);
+			protect(allowed, width, factor, 28, 47, 4, 1);
+			protect(allowed, width, factor, 32, 47, 8, 1);
 			protect(allowed, width, factor, 4, 32, 4, 4); // outer right leg top
-			protect(allowed, width, factor, 0, 36, 16, 2);
+			protect(allowed, width, factor, 0, 36, 16, 1);
 			protect(allowed, width, factor, 4, 48, 4, 4); // outer left leg top
-			protect(allowed, width, factor, 0, 52, 16, 2);
+			protect(allowed, width, factor, 0, 52, 16, 1);
 		}
 
 		if (slim) {
@@ -580,7 +580,8 @@ public final class SkinClassification {
 	}
 
 	public byte effectiveRole(int index, Map<Integer, Byte> overrides) {
-		if (index < 0 || index >= this.autoRole.length || !this.allowed[index] || !this.opaque[index]) {
+		if (index < 0 || index >= this.autoRole.length || !this.opaque[index]
+				|| this.partMask[index] == 0) {
 			return NONE;
 		}
 		Byte override = overrides == null ? null : overrides.get(index);
@@ -589,6 +590,17 @@ public final class SkinClassification {
 			return NONE;
 		}
 		return (byte) role;
+	}
+
+	/**
+	 * Pixels in the remaining torso/leg safety seam still receive wetness and
+	 * clothing reveals, but clothing must show white rather than flesh there.
+	 * Invalid/transparent pixels are not part of this seam.
+	 */
+	public boolean whiteOnly(int index) {
+		return index >= 0 && index < this.allowed.length
+				&& !this.allowed[index] && this.opaque[index]
+				&& this.partMask[index] != 0;
 	}
 
 	public float wetnessFor(int index, byte[] levels) {

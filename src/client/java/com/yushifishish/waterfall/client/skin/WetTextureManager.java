@@ -285,8 +285,7 @@ public final class WetTextureManager {
 							green = mix(green, 224, film);
 							blue = mix(blue, 236, film);
 						}
-						if (wetRole == SkinClassification.CLOTHES
-								&& (classification.partMask[index] & BodyPart.HEAD.bit()) == 0) {
+						if (wetRole == SkinClassification.CLOTHES) {
 							float wetLuma = (red * 0.299F + green * 0.587F + blue * 0.114F);
 							float saturation = 1.0F + WaterfallClientConfig.clothesSaturationPercent
 									/ 100.0F * wetness;
@@ -295,20 +294,27 @@ public final class WetTextureManager {
 							blue = clamp(Math.round(wetLuma + (blue - wetLuma) * saturation));
 
 							float curve = 1.0F - (1.0F - wetness) * (1.0F - wetness);
-							float thickness = WaterfallClientConfig.clothesThicknessBiasPercent / 100.0F;
-							float reveal = WaterfallClientConfig.clothesRevealPercent / 100.0F
-									* curve * (1.0F - thickness * (1.0F - originalLuma));
+							float reveal = WaterfallClientConfig.clothesRevealPercent / 100.0F * curve;
 							reveal = Math.max(0.0F, Math.min(1.0F, reveal));
 
 							float detail = 1.0F + WaterfallClientConfig.clothesDetailPercent / 100.0F
 									* wetness * (originalLuma - 0.5F) * 1.5F;
-							int skin = classification.skinColor;
-							int skinRed = clamp(Math.round(((skin >>> 16) & 0xFF) * detail));
-							int skinGreen = clamp(Math.round(((skin >>> 8) & 0xFF) * detail));
-							int skinBlue = clamp(Math.round((skin & 0xFF) * detail));
-							red = Math.round(red * (1.0F - reveal) + skinRed * reveal);
-							green = Math.round(green * (1.0F - reveal) + skinGreen * reveal);
-							blue = Math.round(blue * (1.0F - reveal) + skinBlue * reveal);
+							int targetRed;
+							int targetGreen;
+							int targetBlue;
+							if (classification.whiteOnly(index)) {
+								targetRed = 255;
+								targetGreen = 255;
+								targetBlue = 255;
+							} else {
+								int skin = classification.skinColor;
+								targetRed = clamp(Math.round(((skin >>> 16) & 0xFF) * detail));
+								targetGreen = clamp(Math.round(((skin >>> 8) & 0xFF) * detail));
+								targetBlue = clamp(Math.round((skin & 0xFF) * detail));
+							}
+							red = Math.round(red * (1.0F - reveal) + targetRed * reveal);
+							green = Math.round(green * (1.0F - reveal) + targetGreen * reveal);
+							blue = Math.round(blue * (1.0F - reveal) + targetBlue * reveal);
 
 							float sheen = WaterfallClientConfig.clothesSheenPercent / 100.0F
 									* wetness * (0.25F + 0.75F * originalLuma);
