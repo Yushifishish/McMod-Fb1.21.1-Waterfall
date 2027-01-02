@@ -32,7 +32,7 @@ public abstract class PlayerRendererMixin {
 			at = @At("HEAD"))
 	private void waterfall$beginHandRender(PoseStack poseStack, MultiBufferSource buffer, int light,
 											AbstractClientPlayer player, ModelPart arm, ModelPart sleeve) {
-		HandRenderContext.enter();
+		HandRenderContext.enter(player.getUUID());
 	}
 
 	@Inject(
