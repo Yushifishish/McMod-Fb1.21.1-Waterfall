@@ -33,22 +33,25 @@ public final class WetTextureManager {
 		final long wetKey;
 		final long dirtKey;
 		final PlayerSkin.Model model;
+		final int hairFilmBucket;
 		final int tagVersion;
 		final int configVersion;
 
 		Entry(ResourceLocation texture, int sourceHash, long wetKey, long dirtKey,
-			  PlayerSkin.Model model, int tagVersion, int configVersion) {
+			  PlayerSkin.Model model, int hairFilmBucket, int tagVersion, int configVersion) {
 			this.texture = texture;
 			this.sourceHash = sourceHash;
 			this.wetKey = wetKey;
 			this.dirtKey = dirtKey;
 			this.model = model;
+			this.hairFilmBucket = hairFilmBucket;
 			this.tagVersion = tagVersion;
 			this.configVersion = configVersion;
 		}
 	}
 
 	private static final Map<UUID, Entry> ACTIVE = new HashMap<>();
+	private static final Map<UUID, Float> HAIR_FILM = new HashMap<>();
 	private static final Set<UUID> LOGGED_STATE = ConcurrentHashMap.newKeySet();
 	private static final Set<UUID> LOGGED_SOURCE_MISSING = ConcurrentHashMap.newKeySet();
 	private static final Set<UUID> LOGGED_BAD_SKIN = ConcurrentHashMap.newKeySet();
@@ -77,6 +80,7 @@ public final class WetTextureManager {
 			present.add(player.getUUID());
 			update(player, minecraft, checkSkins);
 		}
+		HAIR_FILM.keySet().removeIf(uuid -> !present.contains(uuid));
 		if (ACTIVE.isEmpty()) {
 			return;
 		}
@@ -97,6 +101,19 @@ public final class WetTextureManager {
 		byte[] dirtLevels = ClientDirt.get(uuid);
 		long wetKey = wetKey(wetLevels);
 		long dirtKey = dirtKey(dirtLevels);
+		float hairFilm = HAIR_FILM.getOrDefault(uuid, 0.0F);
+		boolean hairWet = wetLevels != null && wetLevels[BodyPart.HEAD.index()] != 0;
+		if (player.isInWater() && hairWet) {
+			hairFilm = Math.min(1.0F, hairFilm + 0.25F);
+		} else {
+			hairFilm = Math.max(0.0F, hairFilm - 0.12F);
+		}
+		if (hairFilm <= 0.0F) {
+			HAIR_FILM.remove(uuid);
+		} else {
+			HAIR_FILM.put(uuid, hairFilm);
+		}
+		int hairFilmBucket = Math.round(hairFilm * 8.0F);
 		PlayerSkin playerSkin = player.getSkin();
 		PlayerSkin.Model model = playerSkin.model();
 		Entry entry = ACTIVE.get(uuid);
@@ -113,6 +130,7 @@ public final class WetTextureManager {
 		int configVersion = WaterfallClientConfig.version();
 		if (entry != null && entry.wetKey == wetKey && entry.dirtKey == dirtKey
 				&& entry.model == model
+				&& entry.hairFilmBucket == hairFilmBucket
 				&& entry.tagVersion == tagVersion
 				&& entry.configVersion == configVersion && !checkSkins) {
 			return;
@@ -138,11 +156,13 @@ public final class WetTextureManager {
 			}
 			if (entry != null && entry.sourceHash == classification.skinHash && entry.wetKey == wetKey
 					&& entry.dirtKey == dirtKey && entry.model == model
+					&& entry.hairFilmBucket == hairFilmBucket
 					&& entry.tagVersion == tagVersion && entry.configVersion == configVersion) {
 				return;
 			}
 			Map<Integer, Byte> overrides = overridesFor(uuid, classification);
-			NativeImage effectImage = makeEffectImage(source, classification, wetLevels, dirtLevels, overrides);
+			NativeImage effectImage = makeEffectImage(source, classification, wetLevels, dirtLevels,
+					overrides, hairFilmBucket / 8.0F);
 			if (effectImage == null) {
 				remove(uuid, minecraft);
 				return;
@@ -154,7 +174,7 @@ public final class WetTextureManager {
 			}
 			textureManager.register(textureId, new DynamicTexture(effectImage));
 			ACTIVE.put(uuid, new Entry(textureId, classification.skinHash, wetKey, dirtKey,
-					model, tagVersion, configVersion));
+					model, hairFilmBucket, tagVersion, configVersion));
 			if (LOGGED_BUILT.add(uuid)) {
 				Waterfall.LOGGER.info("Effect texture ready for {} (wetKey={}, dirtKey={})",
 						uuid, wetKey, dirtKey);
@@ -212,7 +232,7 @@ public final class WetTextureManager {
 
 	private static NativeImage makeEffectImage(NativeImage source, SkinClassification classification,
 											   byte[] wetLevels, byte[] dirtLevels,
-											   Map<Integer, Byte> overrides) {
+											   Map<Integer, Byte> overrides, float hairFilm) {
 		NativeImage output = SkinImages.copy(source);
 		boolean changed = false;
 		for (int y = 0; y < classification.height; y++) {
@@ -233,6 +253,7 @@ public final class WetTextureManager {
 				int blue = (original >>> 16) & 0xFF;
 				int green = (original >>> 8) & 0xFF;
 				int red = original & 0xFF;
+				float originalLuma = (red * 0.299F + green * 0.587F + blue * 0.114F) / 255.0F;
 				if (wetVisible) {
 					float wetness = classification.wetnessFor(index, wetLevels);
 					if (wetness > 0.0F) {
@@ -258,18 +279,43 @@ public final class WetTextureManager {
 								blue = Math.round(blue * (1.0F - highlight) + 238.0F * highlight);
 							}
 						}
+						if (wetRole == SkinClassification.HAIR && hairFilm > 0.0F) {
+							float film = hairFilm * 0.20F * Math.min(1.0F, wetness * 2.0F);
+							red = mix(red, 202, film);
+							green = mix(green, 224, film);
+							blue = mix(blue, 236, film);
+						}
 						if (wetRole == SkinClassification.CLOTHES
 								&& (classification.partMask[index] & BodyPart.HEAD.bit()) == 0) {
+							float wetLuma = (red * 0.299F + green * 0.587F + blue * 0.114F);
+							float saturation = 1.0F + WaterfallClientConfig.clothesSaturationPercent
+									/ 100.0F * wetness;
+							red = clamp(Math.round(wetLuma + (red - wetLuma) * saturation));
+							green = clamp(Math.round(wetLuma + (green - wetLuma) * saturation));
+							blue = clamp(Math.round(wetLuma + (blue - wetLuma) * saturation));
+
 							float curve = 1.0F - (1.0F - wetness) * (1.0F - wetness);
-							float blend = Math.min(1.0F, curve
-									* WaterfallClientConfig.clothesFleshBlendPercent / 100.0F);
+							float thickness = WaterfallClientConfig.clothesThicknessBiasPercent / 100.0F;
+							float reveal = WaterfallClientConfig.clothesRevealPercent / 100.0F
+									* curve * (1.0F - thickness * (1.0F - originalLuma));
+							reveal = Math.max(0.0F, Math.min(1.0F, reveal));
+
+							float detail = 1.0F + WaterfallClientConfig.clothesDetailPercent / 100.0F
+									* wetness * (originalLuma - 0.5F) * 1.5F;
 							int skin = classification.skinColor;
-							int skinRed = (skin >>> 16) & 0xFF;
-							int skinGreen = (skin >>> 8) & 0xFF;
-							int skinBlue = skin & 0xFF;
-							red = Math.round(red * (1.0F - blend) + skinRed * blend);
-							green = Math.round(green * (1.0F - blend) + skinGreen * blend);
-							blue = Math.round(blue * (1.0F - blend) + skinBlue * blend);
+							int skinRed = clamp(Math.round(((skin >>> 16) & 0xFF) * detail));
+							int skinGreen = clamp(Math.round(((skin >>> 8) & 0xFF) * detail));
+							int skinBlue = clamp(Math.round((skin & 0xFF) * detail));
+							red = Math.round(red * (1.0F - reveal) + skinRed * reveal);
+							green = Math.round(green * (1.0F - reveal) + skinGreen * reveal);
+							blue = Math.round(blue * (1.0F - reveal) + skinBlue * reveal);
+
+							float sheen = WaterfallClientConfig.clothesSheenPercent / 100.0F
+									* wetness * (0.25F + 0.75F * originalLuma);
+							sheen = Math.max(0.0F, Math.min(1.0F, sheen));
+							red = mix(red, 210, sheen);
+							green = mix(green, 228, sheen);
+							blue = mix(blue, 240, sheen);
 						}
 					}
 				}
@@ -334,6 +380,7 @@ public final class WetTextureManager {
 		LOGGED_BUILT.clear();
 		LOGGED_THIRD_PERSON.clear();
 		LOGGED_HAND.clear();
+		HAIR_FILM.clear();
 		if (ACTIVE.isEmpty()) {
 			return;
 		}
