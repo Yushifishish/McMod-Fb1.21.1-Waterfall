@@ -64,6 +64,7 @@ public class WaterfallScreen extends Screen {
 	private long lastLoadAttempt;
 	private byte tool;
 	private boolean painting;
+	private boolean showRoleOverlay = true;
 	private int brushRole;
 	private int lastPixelX = -1;
 	private int lastPixelY = -1;
@@ -135,6 +136,16 @@ public class WaterfallScreen extends Screen {
 			boolean selected = (i == 0 && this.tab == TAB_EDITOR) || (i == 1 && this.tab == TAB_SETTINGS);
 			this.drawButton(graphics, x, y, w, 22, labels[i], selected,
 					inside(mouseX, mouseY, x, y, w, 22), false);
+		}
+		if (this.tab == TAB_EDITOR) {
+			int x = 10;
+			int y = 146;
+			int w = this.leftWidth - 20;
+			String label = this.showRoleOverlay
+					? this.text("waterfall.ui.editor.overlay.on")
+					: this.text("waterfall.ui.editor.overlay.off");
+			this.drawButton(graphics, x, y, w, 22, this.fit(label, w - 8),
+					this.showRoleOverlay, inside(mouseX, mouseY, x, y, w, 22), false);
 		}
 
 		int footerY = this.height - 18;
@@ -216,7 +227,7 @@ public class WaterfallScreen extends Screen {
 					0.0F, 0.0F, textureWidth, textureHeight,
 					textureWidth, textureHeight);
 		}
-		if (this.overlayId != null) {
+		if (this.showRoleOverlay && this.overlayId != null) {
 			graphics.blit(this.overlayId, this.previewX, this.previewY, this.previewWidth, this.previewHeight,
 					0.0F, 0.0F, textureWidth, textureHeight,
 					textureWidth, textureHeight);
@@ -433,6 +444,11 @@ public class WaterfallScreen extends Screen {
 					return true;
 				}
 			}
+		}
+		if (button == 0 && this.tab == TAB_EDITOR
+				&& inside(mouseX, mouseY, 10, 146, this.leftWidth - 20, 22)) {
+			this.showRoleOverlay = !this.showRoleOverlay;
+			return true;
 		}
 		if (this.tab == TAB_EDITOR) {
 			this.ensureEditor();

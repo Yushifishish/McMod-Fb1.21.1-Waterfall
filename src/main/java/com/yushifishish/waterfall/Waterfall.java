@@ -6,6 +6,7 @@ import com.yushifishish.waterfall.network.DirtSyncPayload;
 import com.yushifishish.waterfall.network.SkinTagsC2SPayload;
 import com.yushifishish.waterfall.network.SkinTagsS2CPayload;
 import com.yushifishish.waterfall.network.WetnessSyncPayload;
+import com.yushifishish.waterfall.particle.WaterfallParticles;
 import com.yushifishish.waterfall.server.WaterfallServer;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -24,6 +25,7 @@ public class Waterfall implements ModInitializer {
 		PayloadTypeRegistry.playS2C().register(WetnessSyncPayload.TYPE, WetnessSyncPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(DirtSyncPayload.TYPE, DirtSyncPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(SkinTagsS2CPayload.TYPE, SkinTagsS2CPayload.CODEC);
+		WaterfallParticles.register();
 		WaterfallServer.init();
 	}
 

@@ -54,7 +54,6 @@ public final class WetTextureManager {
 	private static final Set<UUID> LOGGED_BUILT = ConcurrentHashMap.newKeySet();
 	private static final Set<UUID> LOGGED_THIRD_PERSON = ConcurrentHashMap.newKeySet();
 	private static final Set<UUID> LOGGED_HAND = ConcurrentHashMap.newKeySet();
-	private static final Set<UUID> LOGGED_TRANSLUCENT_BASE = ConcurrentHashMap.newKeySet();
 	private static int ticks;
 
 	private WetTextureManager() {
@@ -259,8 +258,15 @@ public final class WetTextureManager {
 							}
 						}
 						if (wetRole == SkinClassification.CLOTHES) {
-							alpha = Math.round(alpha * (1.0F - wetness
-									* WaterfallClientConfig.clothesTransparencyPercent / 100.0F));
+							float blend = wetness
+									* WaterfallClientConfig.clothesTransparencyPercent / 100.0F;
+							int skin = classification.skinColor;
+							int skinRed = (skin >>> 16) & 0xFF;
+							int skinGreen = (skin >>> 8) & 0xFF;
+							int skinBlue = skin & 0xFF;
+							red = Math.round(red * (1.0F - blend) + skinRed * blend);
+							green = Math.round(green * (1.0F - blend) + skinGreen * blend);
+							blue = Math.round(blue * (1.0F - blend) + skinBlue * blend);
 						}
 					}
 				}
@@ -325,7 +331,6 @@ public final class WetTextureManager {
 		LOGGED_BUILT.clear();
 		LOGGED_THIRD_PERSON.clear();
 		LOGGED_HAND.clear();
-		LOGGED_TRANSLUCENT_BASE.clear();
 		if (ACTIVE.isEmpty()) {
 			return;
 		}
@@ -345,12 +350,6 @@ public final class WetTextureManager {
 	public static void logFirstPersonUse(UUID uuid) {
 		if (LOGGED_HAND.add(uuid)) {
 			Waterfall.LOGGER.info("First-person hand renderer is using effect texture for {}", uuid);
-		}
-	}
-
-	public static void logTranslucentBaseUse(UUID uuid) {
-		if (LOGGED_TRANSLUCENT_BASE.add(uuid)) {
-			Waterfall.LOGGER.info("Translucent base render type is active for {}", uuid);
 		}
 	}
 

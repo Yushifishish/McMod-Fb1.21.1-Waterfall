@@ -6,7 +6,10 @@ import com.yushifishish.waterfall.material.SkinTagLimits;
 import net.minecraft.client.resources.PlayerSkin;
 import com.yushifishish.waterfall.material.StainKind;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -24,25 +27,39 @@ public final class SkinClassification {
 	public static final byte SKIN = 3;
 	public static final byte EXCLUDED = 4;
 
-	private static final int FACE_DISTANCE_SQUARED = 62 * 62;
+	private static final int[][] HAIR_SEED_RECTS = {
+			{8, 0, 8, 8}, {0, 8, 8, 8}, {16, 8, 8, 8}, {24, 8, 8, 8},
+			{40, 0, 8, 8}, {48, 0, 8, 8}, {32, 8, 8, 8}, {40, 8, 8, 8},
+			{48, 8, 8, 8}, {56, 8, 8, 8}
+	};
+	private static final int[][] SKIN_SEED_RECTS = {{9, 12, 6, 4}};
+	private static final int[][] TORSO_SEED_RECTS = {
+			{20, 16, 8, 4}, {28, 16, 8, 4}, {16, 20, 4, 12}, {20, 20, 8, 12},
+			{28, 20, 4, 12}, {32, 20, 8, 12},
+			{20, 32, 8, 4}, {28, 32, 8, 4}, {16, 36, 4, 12}, {20, 36, 8, 12},
+			{28, 36, 4, 12}, {32, 36, 8, 12}
+	};
 
 	public final int width;
 	public final int height;
 	public final int factor;
 	public final boolean legacy;
 	public final int skinHash;
+	public final int skinColor;
 	public final byte[] autoRole;
 	public final byte[] partMask;
 	public final boolean[] allowed;
 	public final boolean[] opaque;
 
 	private SkinClassification(int width, int height, int factor, boolean legacy, int skinHash,
-							   byte[] autoRole, byte[] partMask, boolean[] allowed, boolean[] opaque) {
+							   int skinColor, byte[] autoRole, byte[] partMask, boolean[] allowed,
+							   boolean[] opaque) {
 		this.width = width;
 		this.height = height;
 		this.factor = factor;
 		this.legacy = legacy;
 		this.skinHash = skinHash;
+		this.skinColor = skinColor;
 		this.autoRole = autoRole;
 		this.partMask = partMask;
 		this.allowed = allowed;
@@ -231,29 +248,85 @@ public final class SkinClassification {
 			}
 		}
 
-		// Limbs are the only ambiguous area: sample the face, then choose skin
-		// for close colors and clothing for everything else. Manual edits can
-		// always correct any mismatch.
-		int[] reference = faceReference(image, factor);
-		if (reference != null) {
-			for (int i = 0; i < cells; i++) {
-				if (!opaque[i] || (partMask[i] & BodyPart.LIMB_MASK) == 0) {
-					continue;
+		// Automatic materials use palettes sampled from this skin itself:
+		// lower-face colours for skin, head-side/hat colours for hair and
+		// torso colours for clothing. No fixed flesh colour is assumed.
+		// Nearby palette entries are found by small k-means clusters so shaded
+		// areas and multi-coloured outfits are handled better than one median.
+		Palette skinPalette = buildPalette(collectColors(image, width, factor, opaque, partMask,
+				SKIN_SEED_RECTS, true), 3);
+		Palette hairPalette = buildPalette(collectColors(image, width, factor, opaque, partMask,
+				HAIR_SEED_RECTS, false), 3);
+		Palette clothesPalette = buildPalette(collectColors(image, width, factor, opaque, partMask,
+				TORSO_SEED_RECTS, false), 4);
+		int[] fallback = faceReference(image, factor);
+		int skinColor = skinPalette.isEmpty()
+				? (fallback == null ? 0xE0AC69 : packRgb(fallback[0], fallback[1], fallback[2]))
+				: skinPalette.dominantColor();
+
+		for (int i = 0; i < cells; i++) {
+			if (!opaque[i] || partMask[i] == 0) {
+				continue;
+			}
+			int x = i % width;
+			int y = i / width;
+			int mask = partMask[i] & 0xFF;
+			int color = image.getPixelRGBA(x, y);
+			int red = color & 0xFF;
+			int green = (color >>> 8) & 0xFF;
+			int blue = (color >>> 16) & 0xFF;
+			float skinDistance = skinPalette.distanceSquared(red, green, blue);
+			float hairDistance = hairPalette.distanceSquared(red, green, blue);
+			float clothesDistance = clothesPalette.distanceSquared(red, green, blue);
+
+			if ((mask & head) != 0) {
+				if (isFaceFront(x, y, factor)) {
+					if (y < 11 * factor && !hairPalette.isEmpty()) {
+						autoRole[i] = hairDistance < skinDistance * 1.1F ? HAIR : SKIN;
+					} else {
+						autoRole[i] = SKIN;
+					}
+				} else if (skinPalette.isEmpty() || hairPalette.isEmpty()) {
+					autoRole[i] = HAIR;
+				} else {
+					autoRole[i] = skinDistance * 0.8F < hairDistance ? SKIN : HAIR;
 				}
-				int x = i % width;
-				int y = i / width;
-				int color = image.getPixelRGBA(x, y);
-				int red = color & 0xFF;
-				int green = (color >>> 8) & 0xFF;
-				int blue = (color >>> 16) & 0xFF;
-				int dr = red - reference[0];
-				int dg = green - reference[1];
-				int db = blue - reference[2];
-				autoRole[i] = dr * dr + dg * dg + db * db <= FACE_DISTANCE_SQUARED ? SKIN : CLOTHES;
+			} else if ((mask & torso) != 0) {
+				if (clothesPalette.isEmpty()) {
+					autoRole[i] = CLOTHES;
+				} else {
+					boolean useSkin = !skinPalette.isEmpty()
+							&& skinDistance * 0.75F < clothesDistance
+							&& (hairPalette.isEmpty() || skinDistance < hairDistance);
+					boolean useHair = !hairPalette.isEmpty()
+							&& hairDistance * 0.85F < clothesDistance
+							&& (skinPalette.isEmpty() || hairDistance < skinDistance);
+					autoRole[i] = useSkin ? SKIN : (useHair ? HAIR : CLOTHES);
+				}
+			} else if ((mask & BodyPart.LIMB_MASK) != 0) {
+				if (clothesPalette.isEmpty()) {
+					autoRole[i] = CLOTHES;
+				} else {
+					boolean outer = isOuterLimb(x, y, factor);
+					float skinScore = skinPalette.isEmpty() ? Float.POSITIVE_INFINITY
+							: skinDistance * (outer ? 1.1F : 1.0F);
+					float hairScore = hairPalette.isEmpty() ? Float.POSITIVE_INFINITY
+							: hairDistance * (outer ? 1.0F : 1.05F);
+					float clothesScore = clothesDistance * (outer ? 0.85F : 0.95F);
+					if (skinScore <= hairScore && skinScore <= clothesScore) {
+						autoRole[i] = SKIN;
+					} else if (hairScore <= clothesScore) {
+						autoRole[i] = HAIR;
+					} else {
+						autoRole[i] = CLOTHES;
+					}
+				}
+			} else {
+				autoRole[i] = CLOTHES;
 			}
 		}
 
-		return new SkinClassification(width, height, factor, legacy, hash,
+		return new SkinClassification(width, height, factor, legacy, hash, skinColor,
 				autoRole, partMask, allowed, opaque);
 	}
 
@@ -329,6 +402,180 @@ public final class SkinClassification {
 		Arrays.sort(blues, 0, count);
 		int middle = count / 2;
 		return new int[]{reds[middle], greens[middle], blues[middle]};
+	}
+
+	private static boolean isFaceFront(int x, int y, int factor) {
+		return x >= 8 * factor && x < 16 * factor && y >= 8 * factor && y < 16 * factor;
+	}
+
+	private static boolean isOuterLimb(int x, int y, int factor) {
+		boolean rightOuter = y >= 32 * factor && y < 48 * factor
+				&& (x < 16 * factor || (x >= 40 * factor && x < 56 * factor));
+		boolean leftOuter = y >= 48 * factor && y < 64 * factor
+				&& (x < 16 * factor || (x >= 48 * factor && x < 64 * factor));
+		return rightOuter || leftOuter;
+	}
+
+	private static int packRgb(int red, int green, int blue) {
+		return red << 16 | green << 8 | blue;
+	}
+
+	private static int luminance(int rgb) {
+		int red = (rgb >>> 16) & 0xFF;
+		int green = (rgb >>> 8) & 0xFF;
+		int blue = rgb & 0xFF;
+		return (red * 299 + green * 587 + blue * 114) / 1000;
+	}
+
+	private static List<Integer> collectColors(NativeImage image, int width, int factor,
+											   boolean[] opaque, byte[] partMask, int[][] rects,
+											   boolean filterDark) {
+		List<Integer> colors = new ArrayList<>();
+		for (int[] rect : rects) {
+			int x0 = rect[0] * factor;
+			int y0 = rect[1] * factor;
+			int x1 = (rect[0] + rect[2]) * factor;
+			int y1 = (rect[1] + rect[3]) * factor;
+			for (int y = y0; y < y1; y++) {
+				for (int x = x0; x < x1; x++) {
+					int index = y * width + x;
+					if (!opaque[index] || partMask[index] == 0) {
+						continue;
+					}
+					int color = image.getPixelRGBA(x, y);
+					int red = color & 0xFF;
+					int green = (color >>> 8) & 0xFF;
+					int blue = (color >>> 16) & 0xFF;
+					int rgb = packRgb(red, green, blue);
+					if (filterDark && luminance(rgb) < 20) {
+						continue;
+					}
+					colors.add(rgb);
+				}
+			}
+		}
+		return colors;
+	}
+
+	private static Palette buildPalette(List<Integer> colors, int requestedK) {
+		if (colors.isEmpty()) {
+			return new Palette(new int[0], new int[0]);
+		}
+		int k = Math.min(requestedK, Math.max(1, colors.size() / 4));
+		List<Integer> sorted = new ArrayList<>(colors);
+		sorted.sort(Comparator.comparingInt(SkinClassification::luminance));
+		int[] centers = new int[k];
+		for (int i = 0; i < k; i++) {
+			int index = (int) (((long) (2 * i + 1) * colors.size()) / (2L * k));
+			centers[i] = sorted.get(Math.min(colors.size() - 1, index));
+		}
+		for (int iteration = 0; iteration < 10; iteration++) {
+			long[] sumRed = new long[k];
+			long[] sumGreen = new long[k];
+			long[] sumBlue = new long[k];
+			int[] counts = new int[k];
+			for (int rgb : colors) {
+				int red = (rgb >>> 16) & 0xFF;
+				int green = (rgb >>> 8) & 0xFF;
+				int blue = rgb & 0xFF;
+				int best = 0;
+				float bestDistance = Float.MAX_VALUE;
+				for (int i = 0; i < k; i++) {
+					int center = centers[i];
+					int dr = red - ((center >>> 16) & 0xFF);
+					int dg = green - ((center >>> 8) & 0xFF);
+					int db = blue - (center & 0xFF);
+					float distance = dr * dr + dg * dg + db * db;
+					if (distance < bestDistance) {
+						bestDistance = distance;
+						best = i;
+					}
+				}
+				counts[best]++;
+				sumRed[best] += red;
+				sumGreen[best] += green;
+				sumBlue[best] += blue;
+			}
+			boolean changed = false;
+			for (int i = 0; i < k; i++) {
+				if (counts[i] == 0) {
+					continue;
+				}
+				int center = packRgb(
+						Math.round((float) sumRed[i] / counts[i]),
+						Math.round((float) sumGreen[i] / counts[i]),
+						Math.round((float) sumBlue[i] / counts[i]));
+				if (center != centers[i]) {
+					centers[i] = center;
+					changed = true;
+				}
+			}
+			if (!changed) {
+				break;
+			}
+		}
+		int[] counts = new int[k];
+		for (int rgb : colors) {
+			int red = (rgb >>> 16) & 0xFF;
+			int green = (rgb >>> 8) & 0xFF;
+			int blue = rgb & 0xFF;
+			int best = 0;
+			float bestDistance = Float.MAX_VALUE;
+			for (int i = 0; i < k; i++) {
+				int center = centers[i];
+				int dr = red - ((center >>> 16) & 0xFF);
+				int dg = green - ((center >>> 8) & 0xFF);
+				int db = blue - (center & 0xFF);
+				float distance = dr * dr + dg * dg + db * db;
+				if (distance < bestDistance) {
+					bestDistance = distance;
+					best = i;
+				}
+			}
+			counts[best]++;
+		}
+		return new Palette(centers, counts);
+	}
+
+	private static final class Palette {
+		final int[] centers;
+		final int[] counts;
+
+		Palette(int[] centers, int[] counts) {
+			this.centers = centers;
+			this.counts = counts;
+		}
+
+		boolean isEmpty() {
+			return this.centers.length == 0;
+		}
+
+		float distanceSquared(int red, int green, int blue) {
+			if (this.centers.length == 0) {
+				return 1.0E30F;
+			}
+			float best = Float.MAX_VALUE;
+			for (int center : this.centers) {
+				int dr = red - ((center >>> 16) & 0xFF);
+				int dg = green - ((center >>> 8) & 0xFF);
+				int db = blue - (center & 0xFF);
+				best = Math.min(best, dr * dr + dg * dg + db * db);
+			}
+			return best;
+		}
+
+		int dominantColor() {
+			if (this.centers.length == 0) {
+				return 0;
+			}
+			int best = 0;
+			for (int i = 1; i < this.centers.length; i++) {
+				if (this.counts[i] > this.counts[best]) {
+					best = i;
+				}
+			}
+			return this.centers[best];
+		}
 	}
 
 	public byte effectiveRole(int index, Map<Integer, Byte> overrides) {
