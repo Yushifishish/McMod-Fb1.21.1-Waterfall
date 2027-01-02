@@ -210,7 +210,7 @@ public class WaterfallScreen extends Screen {
 		int availableHeight = Math.max(1, availableBottom - availableTop);
 		float scale = Math.min(availableWidth / (float) textureWidth,
 				availableHeight / (float) textureHeight);
-		scale = Math.min(scale, 6.0F);
+		scale = Math.min(scale, 8.0F);
 		if (scale >= 1.0F) {
 			scale = Math.max(1.0F, (float) Math.floor(scale));
 		}
@@ -418,7 +418,7 @@ public class WaterfallScreen extends Screen {
 		if (boxHeight < 24 || boxWidth < 30) {
 			return;
 		}
-		int scale = Math.min(76, Math.max(14, Math.round(boxHeight * 0.42F)));
+		int scale = Math.min(100, Math.max(14, Math.round(boxHeight * 0.42F)));
 		scale = Math.min(scale, Math.max(14, boxWidth));
 		this.refreshOverlay(false);
 		SkinEditorPreview.begin(previewTexture);
