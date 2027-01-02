@@ -136,7 +136,7 @@
 
 仓库使用 GitHub Actions 构建，工作流在 `.github/workflows/build.yml`：JDK 25、`./gradlew build`，成功后上传 `Mod-JAR` artifact。打 `v*` tag 时会附带生成 GitHub Release 附件。
 
-Actions 产出的文件位于 `build/libs/`，正常情况下只有 `waterfall-0.3.5.jar`。本地也可以执行：
+Actions 产出的文件位于 `build/libs/`，正常情况下只有 `waterfall-0.3.6.jar`。本地也可以执行：
 
 ```bash
 ./gradlew build

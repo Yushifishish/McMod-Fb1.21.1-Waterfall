@@ -10,6 +10,8 @@ import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.server.packs.resources.Resource;
 
 import java.io.InputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -47,6 +49,19 @@ public final class SkinImages {
 			}
 			return copy(pixels);
 		}
+		NativeImage cachedPixels = cacheFilePixels(texture);
+		if (cachedPixels != null) {
+			if (cachedPixels.getWidth() > SkinTagLimits.MAX_DIMENSION
+					|| cachedPixels.getHeight() > SkinTagLimits.MAX_DIMENSION) {
+				cachedPixels.close();
+				return null;
+			}
+			if (REPORTED_READ.add(skin.texture().toString())) {
+				Waterfall.LOGGER.info("Skin image read: {} via HttpTexture cache file ({}x{})",
+						skin.texture(), cachedPixels.getWidth(), cachedPixels.getHeight());
+			}
+			return cachedPixels;
+		}
 		try {
 			Optional<Resource> resource = minecraft.getResourceManager().getResource(skin.texture());
 			if (resource.isPresent()) {
@@ -71,6 +86,37 @@ public final class SkinImages {
 		if (REPORTED_MISSING.add(skin.texture().toString())) {
 			Waterfall.LOGGER.info("Skin image NOT readable: {} (texture class {})",
 					skin.texture(), texture == null ? "null" : texture.getClass().getName());
+		}
+		return null;
+	}
+
+	/**
+	 * Vanilla 1.21.1 HttpTexture normally keeps pixels only in the texture
+	 * after upload. Its constructor does retain the cache file, however, so
+	 * read that file as a fallback for loaders that never create a
+	 * DynamicTexture.
+	 */
+	private static NativeImage cacheFilePixels(AbstractTexture texture) {
+		if (texture == null) {
+			return null;
+		}
+		for (Class<?> type = texture.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+			for (Field field : type.getDeclaredFields()) {
+				if (Modifier.isStatic(field.getModifiers()) || !File.class.isAssignableFrom(field.getType())) {
+					continue;
+				}
+				try {
+					field.setAccessible(true);
+					Object value = field.get(texture);
+					if (value instanceof File file && file.isFile()) {
+						try (InputStream input = new FileInputStream(file)) {
+							return NativeImage.read(input);
+						}
+					}
+				} catch (ReflectiveOperationException | RuntimeException | java.io.IOException ignored) {
+					// Try another cache-file field or the resource-manager path.
+				}
+			}
 		}
 		return null;
 	}
