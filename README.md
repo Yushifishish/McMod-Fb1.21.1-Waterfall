@@ -36,6 +36,7 @@
 ### 材质编辑
 
 - 自动读取原版皮肤贴图，按 UV 区域与颜色自动标注“衣物 / 头发 / 皮肤”。
+- 兼容 CustomSkinLoader 这类不把皮肤放在 `DynamicTexture` 中的皮肤提供方：会从纹理内部的 `NativeImage` 读取像素。
 - 游戏内逐像素修改材质，支持撤销、重置、保存和服务端同步；标注最多 4096 个像素。
 - 水湿安全区（躯干基础层）也能编辑材质，因为污渍仍会使用该材质；但水湿不会进入该区域。
 - 换皮肤后旧标注会因皮肤指纹不同而不被误用。
@@ -135,7 +136,7 @@
 
 仓库使用 GitHub Actions 构建，工作流在 `.github/workflows/build.yml`：JDK 25、`./gradlew build`，成功后上传 `Mod-JAR` artifact。打 `v*` tag 时会附带生成 GitHub Release 附件。
 
-Actions 产出的文件位于 `build/libs/`，正常情况下只有 `waterfall-0.3.3.jar`。本地也可以执行：
+Actions 产出的文件位于 `build/libs/`，正常情况下只有 `waterfall-0.3.4.jar`。本地也可以执行：
 
 ```bash
 ./gradlew build

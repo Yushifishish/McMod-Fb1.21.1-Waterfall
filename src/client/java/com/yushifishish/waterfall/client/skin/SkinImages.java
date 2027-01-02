@@ -9,6 +9,9 @@ import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.server.packs.resources.Resource;
 
 import java.io.InputStream;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.Optional;
 
 public final class SkinImages {
@@ -25,15 +28,13 @@ public final class SkinImages {
 		}
 		Minecraft minecraft = Minecraft.getInstance();
 		AbstractTexture texture = minecraft.getTextureManager().getTexture(skin.texture());
-		if (texture instanceof DynamicTexture dynamic) {
-			NativeImage pixels = dynamic.getPixels();
-			if (pixels != null) {
-				if (pixels.getWidth() > SkinTagLimits.MAX_DIMENSION
-						|| pixels.getHeight() > SkinTagLimits.MAX_DIMENSION) {
-					return null;
-				}
-				return copy(pixels);
+		NativeImage pixels = texturePixels(texture);
+		if (pixels != null) {
+			if (pixels.getWidth() > SkinTagLimits.MAX_DIMENSION
+					|| pixels.getHeight() > SkinTagLimits.MAX_DIMENSION) {
+				return null;
 			}
+			return copy(pixels);
 		}
 		try {
 			Optional<Resource> resource = minecraft.getResourceManager().getResource(skin.texture());
@@ -55,6 +56,62 @@ public final class SkinImages {
 		return null;
 	}
 
+	private static NativeImage texturePixels(AbstractTexture texture) {
+		if (texture instanceof DynamicTexture dynamic) {
+			NativeImage pixels = dynamic.getPixels();
+			if (pixels != null) {
+				return pixels;
+			}
+		}
+		return embeddedPixels(texture);
+	}
+
+	/**
+	 * Some skin providers (notably CustomSkinLoader on 1.21.1) use a
+	 * ReloadableTexture instead of a DynamicTexture. The loaded pixels are then
+	 * held in an implementation-specific NativeImage field. Prefer the public
+	 * DynamicTexture API, but fall back to finding that field so those skins
+	 * remain readable.
+	 */
+	private static NativeImage embeddedPixels(Object texture) {
+		if (texture == null) {
+			return null;
+		}
+		for (Class<?> type = texture.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+			for (Field field : type.getDeclaredFields()) {
+				if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive()) {
+					continue;
+				}
+				Object value;
+				try {
+					field.setAccessible(true);
+					value = field.get(texture);
+				} catch (ReflectiveOperationException | RuntimeException ignored) {
+					continue;
+				}
+				if (value instanceof NativeImage image) {
+					return image;
+				}
+				if (value == null || !value.getClass().getName().contains("NativeImage")) {
+					continue;
+				}
+				try {
+					Method getter = value.getClass().getMethod("getImage");
+					if (getter.getParameterCount() == 0
+							&& NativeImage.class.isAssignableFrom(getter.getReturnType())) {
+						Object inner = getter.invoke(value);
+						if (inner instanceof NativeImage image) {
+							return image;
+						}
+					}
+				} catch (ReflectiveOperationException | RuntimeException ignored) {
+					// Not a readable image wrapper.
+				}
+			}
+		}
+		return null;
+	}
+
 	public static NativeImage copy(NativeImage source) {
 		NativeImage copy = new NativeImage(source.getWidth(), source.getHeight(), false);
 		for (int y = 0; y < source.getHeight(); y++) {
@@ -71,4 +128,3 @@ public final class SkinImages {
 		}
 	}
 }
-
