@@ -13,11 +13,11 @@ import java.util.Map;
 
 public final class SkinEditSession implements AutoCloseable {
 	private static final int MAX_UNDO = 20;
-	private static final int CLOTHES_OVERLAY = pack(92, 158, 255, 64);
-	private static final int HAIR_OVERLAY = pack(255, 152, 88, 70);
-	private static final int SKIN_OVERLAY = pack(255, 226, 126, 56);
-	private static final int EXCLUDED_OVERLAY = pack(172, 172, 172, 66);
-	private static final int FORBIDDEN_OVERLAY = pack(228, 82, 82, 80);
+	private static final int CLOTHES_OVERLAY = pack(92, 158, 255, 56);
+	private static final int HAIR_OVERLAY = pack(255, 152, 88, 60);
+	private static final int SKIN_OVERLAY = pack(255, 226, 126, 48);
+	private static final int EXCLUDED_OVERLAY = pack(172, 172, 172, 56);
+	private static final int FORBIDDEN_OVERLAY = pack(228, 82, 82, 72);
 
 	private final NativeImage source;
 	private final SkinClassification classification;
@@ -178,12 +178,11 @@ public final class SkinEditSession implements AutoCloseable {
 		return true;
 	}
 
-	public NativeImage buildOverlayImage() {
-		NativeImage overlay = new NativeImage(this.classification.width, this.classification.height, false);
+	public NativeImage buildDisplayImage() {
+		NativeImage display = previewImage();
 		for (int y = 0; y < this.classification.height; y++) {
 			for (int x = 0; x < this.classification.width; x++) {
 				int index = y * this.classification.width + x;
-				overlay.setPixelRGBA(x, y, 0);
 				if (!this.classification.opaque[index] || this.classification.partMask[index] == 0) {
 					continue;
 				}
@@ -200,11 +199,11 @@ public final class SkinEditSession implements AutoCloseable {
 					color = color == 0 ? FORBIDDEN_OVERLAY : mixOverlay(color, FORBIDDEN_OVERLAY, 0.35F);
 				}
 				if (color != 0) {
-					overlay.setPixelRGBA(x, y, color);
+					display.setPixelRGBA(x, y, tintDisplay(display.getPixelRGBA(x, y), color));
 				}
 			}
 		}
-		return overlay;
+		return display;
 	}
 
 	@Override
@@ -231,6 +230,18 @@ public final class SkinEditSession implements AutoCloseable {
 				Math.round(baseGreen * (1.0F - amount) + overlayGreen * amount),
 				Math.round(baseBlue * (1.0F - amount) + overlayBlue * amount),
 				Math.round(baseAlpha * (1.0F - amount) + overlayAlpha * amount));
+	}
+
+	private static int tintDisplay(int base, int tint) {
+		int baseAlpha = (base >>> 24) & 0xFF;
+		float amount = ((tint >>> 24) & 0xFF) / 255.0F;
+		return pack(
+				Math.round((base & 0xFF) * (1.0F - amount) + (tint & 0xFF) * amount),
+				Math.round(((base >>> 8) & 0xFF) * (1.0F - amount)
+						+ ((tint >>> 8) & 0xFF) * amount),
+				Math.round(((base >>> 16) & 0xFF) * (1.0F - amount)
+						+ ((tint >>> 16) & 0xFF) * amount),
+				baseAlpha);
 	}
 
 	public int roleAt(int x, int y) {

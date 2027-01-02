@@ -1,5 +1,6 @@
 package com.yushifishish.waterfall.mixin;
 
+import com.yushifishish.waterfall.client.editor.SkinEditorPreview;
 import com.yushifishish.waterfall.client.skin.WetTextureManager;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -22,6 +23,11 @@ public abstract class PlayerRendererMixin {
 			cancellable = true)
 	private void waterfall$useWetTexture(AbstractClientPlayer player,
 										 CallbackInfoReturnable<ResourceLocation> callback) {
+		ResourceLocation preview = SkinEditorPreview.texture();
+		if (preview != null) {
+			callback.setReturnValue(preview);
+			return;
+		}
 		ResourceLocation texture = WetTextureManager.textureFor(player.getUUID());
 		if (texture != null) {
 			WetTextureManager.logThirdPersonUse(player.getUUID());

@@ -5,10 +5,12 @@ import com.yushifishish.waterfall.Waterfall;
 import com.yushifishish.waterfall.client.ClientSkinTags;
 import com.yushifishish.waterfall.client.WaterfallClientConfig;
 import com.yushifishish.waterfall.client.editor.SkinEditSession;
+import com.yushifishish.waterfall.client.editor.SkinEditorPreview;
 import com.yushifishish.waterfall.client.skin.SkinClassification;
 import com.yushifishish.waterfall.client.skin.SkinImages;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.TextureManager;
@@ -88,10 +90,12 @@ public class WaterfallScreen extends Screen {
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		super.render(graphics, mouseX, mouseY, partialTick);
 		this.layout();
+		this.ensureEditor();
 		graphics.fill(0, 0, this.width, this.height, RIGHT_BG);
 		graphics.fill(0, 0, this.leftWidth, this.height, LEFT_BG);
 		graphics.fill(this.leftWidth - 1, 0, this.leftWidth, this.height, 0xFF2A2F39);
 		this.renderLeft(graphics, mouseX, mouseY);
+		this.renderSidePreview(graphics, mouseX, mouseY);
 		if (this.tab == TAB_EDITOR) {
 			this.renderEditor(graphics, mouseX, mouseY);
 		} else {
@@ -222,13 +226,9 @@ public class WaterfallScreen extends Screen {
 		graphics.fill(this.previewX - 2, this.previewY - 2,
 				this.previewX + this.previewWidth + 2, this.previewY + this.previewHeight + 2, 0xFF2A2F39);
 		this.refreshOverlay(false);
-		if (this.previewId != null) {
-			graphics.blit(this.previewId, this.previewX, this.previewY, this.previewWidth, this.previewHeight,
-					0.0F, 0.0F, textureWidth, textureHeight,
-					textureWidth, textureHeight);
-		}
-		if (this.showRoleOverlay && this.overlayId != null) {
-			graphics.blit(this.overlayId, this.previewX, this.previewY, this.previewWidth, this.previewHeight,
+		ResourceLocation displayed = this.showRoleOverlay ? this.overlayId : this.previewId;
+		if (displayed != null) {
+			graphics.blit(displayed, this.previewX, this.previewY, this.previewWidth, this.previewHeight,
 					0.0F, 0.0F, textureWidth, textureHeight,
 					textureWidth, textureHeight);
 		}
@@ -330,7 +330,7 @@ public class WaterfallScreen extends Screen {
 	}
 
 	private void ensureEditor() {
-		if (this.tab != TAB_EDITOR || this.session != null || this.unsupported) {
+		if (this.session != null || this.unsupported) {
 			return;
 		}
 		if (this.minecraft == null || this.minecraft.player == null) {
@@ -359,7 +359,7 @@ public class WaterfallScreen extends Screen {
 			TextureManager textureManager = this.minecraft.getTextureManager();
 			this.previewId = Waterfall.id("ui/preview");
 			this.overlayId = Waterfall.id("ui/overlay");
-			this.overlayTexture = new DynamicTexture(loaded.buildOverlayImage());
+			this.overlayTexture = new DynamicTexture(loaded.buildDisplayImage());
 			textureManager.register(this.previewId, new DynamicTexture(loaded.previewImage()));
 			textureManager.register(this.overlayId, this.overlayTexture);
 			this.session = loaded;
@@ -383,10 +383,52 @@ public class WaterfallScreen extends Screen {
 		if (!force && now - this.lastOverlayBuild < 70L) {
 			return;
 		}
-		this.overlayTexture.setPixels(this.session.buildOverlayImage());
+		this.overlayTexture.setPixels(this.session.buildDisplayImage());
 		this.overlayTexture.upload();
 		this.overlayDirty = false;
 		this.lastOverlayBuild = now;
+	}
+
+	private void renderSidePreview(GuiGraphics graphics, int mouseX, int mouseY) {
+		if (this.session == null || this.minecraft == null || this.minecraft.player == null) {
+			return;
+		}
+		ResourceLocation previewTexture = this.showRoleOverlay ? this.overlayId : this.previewId;
+		if (previewTexture == null) {
+			return;
+		}
+		int panelTop = this.tab == TAB_EDITOR ? 174 : 144;
+		int panelBottom = this.height - 28;
+		int panelLeft = 10;
+		int panelRight = this.leftWidth - 10;
+		if (panelBottom - panelTop < 58 || panelRight - panelLeft < 64) {
+			return;
+		}
+		graphics.fill(panelLeft, panelTop, panelRight, panelBottom, 0xFF121821);
+		graphics.fill(panelLeft, panelTop, panelRight, panelTop + 1, 0xFF2A3342);
+		String label = this.fit(this.text("waterfall.ui.editor.preview3d"), panelRight - panelLeft - 8);
+		graphics.drawString(this.font, label, panelLeft + 4, panelTop + 4, DIM, false);
+
+		int boxTop = panelTop + 14;
+		int boxBottom = panelBottom - 3;
+		int boxLeft = panelLeft + 3;
+		int boxRight = panelRight - 3;
+		int boxHeight = boxBottom - boxTop;
+		int boxWidth = boxRight - boxLeft;
+		if (boxHeight < 24 || boxWidth < 30) {
+			return;
+		}
+		int scale = Math.min(76, Math.max(14, Math.round(boxHeight * 0.42F)));
+		scale = Math.min(scale, Math.max(14, boxWidth));
+		this.refreshOverlay(false);
+		SkinEditorPreview.begin(previewTexture);
+		try {
+			InventoryScreen.renderEntityInInventoryFollowsMouse(graphics,
+					boxLeft, boxTop, boxRight, boxBottom, scale, 0.0625F,
+					mouseX, mouseY, this.minecraft.player);
+		} finally {
+			SkinEditorPreview.end();
+		}
 	}
 
 	private void releaseEditorTextures() {
