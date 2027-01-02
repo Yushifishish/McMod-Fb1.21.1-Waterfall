@@ -33,6 +33,7 @@
   "waterfall.ui.msg.too_many": "手动标注超过 4096 个，请先撤销或重置",
   "waterfall.ui.msg.no_server": "服务器未安装 Waterfall 或尚未连接",
   "waterfall.ui.msg.invalid": "标注数据无效",
+  "waterfall.ui.msg.paint_right": "请在右侧“涂色”面板操作",
   "waterfall.ui.msg.transparent": "透明或 UV 未映射的像素不会参与效果",
   "waterfall.ui.msg.undo_none": "没有可撤销的标注",
   "waterfall.ui.msg.reset_none": "没有可重置的手动标注",

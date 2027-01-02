@@ -33,6 +33,7 @@
   "waterfall.ui.msg.too_many": "More than 4096 manual pixels; undo or reset first",
   "waterfall.ui.msg.no_server": "Waterfall is not installed on the server",
   "waterfall.ui.msg.invalid": "Invalid skin tag data",
+  "waterfall.ui.msg.paint_right": "Paint in the right-hand Painted panel",
   "waterfall.ui.msg.transparent": "Transparent or unmapped pixels are not affected",
   "waterfall.ui.msg.undo_none": "Nothing to undo",
   "waterfall.ui.msg.reset_none": "No manual pixels to reset",

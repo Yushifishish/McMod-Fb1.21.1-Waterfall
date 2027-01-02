@@ -678,6 +678,7 @@ public class WaterfallScreen extends Screen {
 				PartPixel pixel = this.partPixelAt(mouseX, mouseY);
 				if (pixel != null) {
 					if (!pixel.painted()) {
+						this.toast("waterfall.ui.msg.paint_right");
 						return true;
 					}
 					int index = pixel.y() * this.session.width() + pixel.x();
