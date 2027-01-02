@@ -2,6 +2,7 @@ package com.yushifishish.waterfall.client.skin;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.yushifishish.waterfall.Waterfall;
+import com.yushifishish.waterfall.body.BodyPart;
 import com.yushifishish.waterfall.client.ClientDirt;
 import com.yushifishish.waterfall.client.ClientSkinTags;
 import com.yushifishish.waterfall.client.ClientWetness;
@@ -257,9 +258,11 @@ public final class WetTextureManager {
 								blue = Math.round(blue * (1.0F - highlight) + 238.0F * highlight);
 							}
 						}
-						if (wetRole == SkinClassification.CLOTHES) {
-							float blend = wetness
-									* WaterfallClientConfig.clothesTransparencyPercent / 100.0F;
+						if (wetRole == SkinClassification.CLOTHES
+								&& (classification.partMask[index] & BodyPart.HEAD.bit()) == 0) {
+							float curve = 1.0F - (1.0F - wetness) * (1.0F - wetness);
+							float blend = Math.min(1.0F, curve
+									* WaterfallClientConfig.clothesFleshBlendPercent / 100.0F);
 							int skin = classification.skinColor;
 							int skinRed = (skin >>> 16) & 0xFF;
 							int skinGreen = (skin >>> 8) & 0xFF;
@@ -272,8 +275,8 @@ public final class WetTextureManager {
 				}
 				if (dirtVisible) {
 					for (StainKind kind : StainKind.values()) {
-						float amount = classification.dirtFor(index, dirtLevels, kind)
-								* dirtStrength(dirtRole, kind);
+						float level = classification.dirtFor(index, dirtLevels, kind);
+						float amount = (float) Math.sqrt(level) * dirtStrength(dirtRole, kind);
 						if (amount <= 0.0F) {
 							continue;
 						}
@@ -302,15 +305,15 @@ public final class WetTextureManager {
 
 	private static float dirtStrength(byte role, StainKind kind) {
 		float base = switch (kind) {
-			case DUST -> 0.60F;
-			case MUD -> 0.75F;
-			case SAND -> 0.60F;
-			case SLIME -> 0.65F;
+			case DUST -> 0.70F;
+			case MUD -> 0.80F;
+			case SAND -> 0.70F;
+			case SLIME -> 0.74F;
 		};
 		float material = switch (role) {
 			case SkinClassification.CLOTHES -> 1.0F;
-			case SkinClassification.HAIR -> 0.85F;
-			case SkinClassification.SKIN -> 0.65F;
+			case SkinClassification.HAIR -> 0.88F;
+			case SkinClassification.SKIN -> 0.72F;
 			default -> 0.0F;
 		};
 		return base * material;

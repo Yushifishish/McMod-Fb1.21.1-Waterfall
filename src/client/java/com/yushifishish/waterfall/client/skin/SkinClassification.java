@@ -15,8 +15,9 @@ import java.util.Map;
 /**
  * Maps every occupied skin texel to a body part, an allowed/forbidden flag and
  * an automatically inferred material. Only the narrow torso/leg junction is
- * excluded from wetness and wet transparency; the rest of the skin can get wet
- * and clothing can become translucent. Stains use the separate dirt role.
+ * excluded from wetness and clothing see-through; the rest of the skin can get
+ * wet and clothing can mix toward the detected skin tone. Stains use the
+ * separate dirt role.
  * Pixels outside the standard UV layout for the current skin model are
  * ignored, including anything hidden in unused texture areas.
  */
