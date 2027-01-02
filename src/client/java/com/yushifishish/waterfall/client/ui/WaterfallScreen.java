@@ -2,6 +2,7 @@ package com.yushifishish.waterfall.client.ui;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.yushifishish.waterfall.Waterfall;
+import com.yushifishish.waterfall.body.BodyPart;
 import com.yushifishish.waterfall.client.ClientSkinTags;
 import com.yushifishish.waterfall.client.WaterfallClientConfig;
 import com.yushifishish.waterfall.client.editor.SkinEditSession;
@@ -29,6 +30,8 @@ public class WaterfallScreen extends Screen {
 	private static final int LEFT_BG = 0xFF1A1D24;
 	private static final int RIGHT_BG = 0xFF101218;
 	private static final int ACCENT = 0xFF3A6EA8;
+	private static final int PART_GAP = 8;
+	private static final int PART_VIEW_TOP = 56;
 	private static final String[] TOOL_KEYS = {
 			"waterfall.ui.tool.auto",
 			"waterfall.ui.tool.clothes",
@@ -36,6 +39,18 @@ public class WaterfallScreen extends Screen {
 			"waterfall.ui.tool.skin",
 			"waterfall.ui.tool.exclude",
 			"waterfall.ui.tool.undo"
+	};
+	private static final BodyPart[] PART_ORDER = {
+			BodyPart.HEAD, BodyPart.TORSO, BodyPart.LEFT_ARM,
+			BodyPart.RIGHT_ARM, BodyPart.LEFT_LEG, BodyPart.RIGHT_LEG
+	};
+	private static final String[] PART_KEYS = {
+			"waterfall.ui.part.head",
+			"waterfall.ui.part.torso",
+			"waterfall.ui.part.left_arm",
+			"waterfall.ui.part.right_arm",
+			"waterfall.ui.part.left_leg",
+			"waterfall.ui.part.right_leg"
 	};
 
 	private final Screen parent;
@@ -47,6 +62,10 @@ public class WaterfallScreen extends Screen {
 	private int toolWidth;
 	private final int[] toolX = new int[6];
 	private final int[] toolY = new int[6];
+	private final int[] partTabX = new int[6];
+	private int partTabY;
+	private int partTabWidth;
+	private int partTabHeight;
 	private int saveX;
 	private int saveY;
 	private int saveWidth;
@@ -70,13 +89,8 @@ public class WaterfallScreen extends Screen {
 	private int brushRole;
 	private int lastPixelX = -1;
 	private int lastPixelY = -1;
-	private int previewX;
-	private int previewY;
-	private int previewWidth;
-	private int previewHeight;
-	private int previewTextureWidth;
-	private int previewTextureHeight;
-	private float previewScale;
+	private BodyPart selectedPart = BodyPart.HEAD;
+	private PartView partView;
 	private String toast = "";
 	private long toastAt;
 
@@ -121,6 +135,12 @@ public class WaterfallScreen extends Screen {
 		this.resetX = this.saveX + this.saveWidth + 6;
 		this.resetY = this.saveY;
 		this.resetWidth = 64;
+		this.partTabY = 26;
+		this.partTabHeight = 16;
+		this.partTabWidth = Math.max(1, (this.contentWidth - 15) / 6);
+		for (int i = 0; i < 6; i++) {
+			this.partTabX[i] = this.contentX + i * (this.partTabWidth + 3);
+		}
 		this.settingsTop = 46;
 		this.settingsRowHeight = Math.max(16, Math.min(22, (this.height - 72) / 7));
 	}
@@ -163,13 +183,25 @@ public class WaterfallScreen extends Screen {
 			return;
 		}
 		this.ensureEditor();
-		graphics.drawString(this.font, this.text("waterfall.ui.materials"), this.contentX, 12, PINK, false);
-		graphics.drawString(this.font, this.fit(this.text("waterfall.ui.editor.legend"), this.contentWidth),
-				this.contentX, 26, DIM, false);
+		String title = this.text("waterfall.ui.materials");
+		graphics.drawString(this.font, title, this.contentX, 12, PINK, false);
+		String legend = this.text("waterfall.ui.editor.legendShort");
+		int legendRoom = this.contentWidth - this.font.width(title) - 8;
+		if (legendRoom > 0) {
+			graphics.drawString(this.font, this.fit(legend, legendRoom),
+					this.contentX + this.contentWidth - Math.min(this.font.width(legend), legendRoom),
+					12, DIM, false);
+		}
+		for (int i = 0; i < 6; i++) {
+			this.drawButton(graphics, this.partTabX[i], this.partTabY, this.partTabWidth,
+					this.partTabHeight, this.text(PART_KEYS[i]), PART_ORDER[i] == this.selectedPart,
+					inside(mouseX, mouseY, this.partTabX[i], this.partTabY,
+							this.partTabWidth, this.partTabHeight), false);
+		}
 
 		if (this.session == null) {
 			int centerX = this.contentX + this.contentWidth / 2;
-			int centerY = 46 + Math.max(8, (this.height - 96 - 46) / 2);
+			int centerY = 56 + Math.max(8, (this.height - 96 - 56) / 2);
 			Component message;
 			if (this.minecraft.player == null) {
 				message = Component.translatable("waterfall.ui.editor.no_player");
@@ -200,53 +232,160 @@ public class WaterfallScreen extends Screen {
 
 	private void renderPreview(GuiGraphics graphics, int mouseX, int mouseY) {
 		if (this.session == null) {
+			this.partView = null;
 			return;
 		}
-		int textureWidth = this.session.width();
-		int textureHeight = this.session.height();
-		int availableTop = 46;
-		int availableBottom = this.height - 96;
-		int availableWidth = Math.max(1, this.contentWidth - 8);
-		int availableHeight = Math.max(1, availableBottom - availableTop);
-		float scale = Math.min(availableWidth / (float) textureWidth,
-				availableHeight / (float) textureHeight);
-		scale = Math.min(scale, 8.0F);
+		PartView view = this.computePartView();
+		this.partView = view;
+		if (view == null) {
+			return;
+		}
+		int halfWidth = (this.contentWidth - PART_GAP) / 2;
+		int leftCenter = this.contentX + halfWidth / 2;
+		int rightCenter = this.contentX + halfWidth + PART_GAP + halfWidth / 2;
+		String partName = this.text(PART_KEYS[this.partIndex(this.selectedPart)]);
+		String originalTitle = partName + " · " + this.text("waterfall.ui.editor.original");
+		String paintedTitle = partName + " · " + this.text("waterfall.ui.editor.painted");
+		graphics.drawCenteredString(this.font, this.fit(originalTitle, halfWidth),
+				leftCenter, 45, WHITE);
+		graphics.drawCenteredString(this.font, this.fit(paintedTitle, halfWidth),
+				rightCenter, 45, PINK);
+
+		this.fillPartPanel(graphics, view.leftX(), view);
+		this.fillPartPanel(graphics, view.rightX(), view);
+		this.refreshOverlay(false);
+		this.drawPartTexture(graphics, this.previewId, view, view.leftX());
+		this.drawPartTexture(graphics, this.showRoleOverlay ? this.overlayId : this.previewId,
+				view, view.rightX());
+		PartPixel hovered = this.partPixelAt(mouseX, mouseY);
+		if (hovered != null) {
+			int index = hovered.y() * this.session.width() + hovered.x();
+			int color = this.session.classification().paintable(index) ? WHITE : 0xFFFF6B6B;
+			this.drawPartCellOutline(graphics, view, view.leftX(), hovered, color);
+			this.drawPartCellOutline(graphics, view, view.rightX(), hovered, color);
+		}
+	}
+
+	private PartView computePartView() {
+		if (this.session == null) {
+			return null;
+		}
+		int factor = this.session.width() / 64;
+		PartRegions regions = this.partRegions(this.selectedPart);
+		int srcBaseX = regions.baseX() * factor;
+		int srcBaseY = regions.baseY() * factor;
+		int srcWidth = regions.baseW() * factor;
+		int srcBaseHeight = regions.baseH() * factor;
+		if (srcBaseX < 0 || srcBaseY < 0 || srcWidth <= 0 || srcBaseHeight <= 0
+				|| srcBaseX + srcWidth > this.session.width()
+				|| srcBaseY + srcBaseHeight > this.session.height()) {
+			return null;
+		}
+		int srcOuterX = regions.outerX() * factor;
+		int srcOuterY = regions.outerY() * factor;
+		int srcOuterHeight = regions.outerH() * factor;
+		boolean hasOuter = regions.outerW() > 0 && regions.outerH() > 0
+				&& srcOuterX >= 0 && srcOuterY >= 0
+				&& srcOuterX + srcWidth <= this.session.width()
+				&& srcOuterY + srcOuterHeight <= this.session.height();
+
+		int availableHeight = Math.max(1, this.height - 96 - PART_VIEW_TOP);
+		int halfWidth = Math.max(1, (this.contentWidth - PART_GAP) / 2);
+		int logicalHeight = srcBaseHeight + (hasOuter ? srcOuterHeight : 0);
+		float scale = Math.min(halfWidth / (float) srcWidth,
+				availableHeight / (float) logicalHeight);
 		if (scale >= 1.0F) {
 			scale = Math.max(1.0F, (float) Math.floor(scale));
 		}
 		scale = Math.max(scale, 0.25F);
-		this.previewScale = scale;
-		this.previewTextureWidth = textureWidth;
-		this.previewTextureHeight = textureHeight;
-		this.previewWidth = Math.max(1, Math.round(textureWidth * scale));
-		this.previewHeight = Math.max(1, Math.round(textureHeight * scale));
-		this.previewX = this.contentX + (this.contentWidth - this.previewWidth) / 2;
-		this.previewY = availableTop + (availableHeight - this.previewHeight) / 2;
+		int panelWidth = Math.max(1, Math.round(srcWidth * scale));
+		int baseHeight = Math.max(1, Math.round(srcBaseHeight * scale));
+		int outerHeight = hasOuter ? Math.max(1, Math.round(srcOuterHeight * scale)) : 0;
+		int panelHeight = baseHeight + outerHeight;
+		int top = PART_VIEW_TOP + Math.max(0, (availableHeight - panelHeight) / 2);
+		int leftX = this.contentX + Math.max(0, (halfWidth - panelWidth) / 2);
+		int rightX = this.contentX + halfWidth + PART_GAP
+				+ Math.max(0, (halfWidth - panelWidth) / 2);
+		return new PartView(srcBaseX, srcBaseY, srcWidth, srcBaseHeight,
+				srcOuterX, srcOuterY, srcOuterHeight, hasOuter,
+				leftX, rightX, top, panelWidth, baseHeight, outerHeight);
+	}
 
-		graphics.fill(this.previewX - 2, this.previewY - 2,
-				this.previewX + this.previewWidth + 2, this.previewY + this.previewHeight + 2, 0xFF2A2F39);
-		this.refreshOverlay(false);
-		ResourceLocation displayed = this.showRoleOverlay ? this.overlayId : this.previewId;
-		if (displayed != null) {
-			graphics.blit(displayed, this.previewX, this.previewY, this.previewWidth, this.previewHeight,
-					0.0F, 0.0F, textureWidth, textureHeight,
+	private PartRegions partRegions(BodyPart part) {
+		int factor = this.session.width() / 64;
+		boolean legacy = this.session.height() == 32 * factor;
+		BodyPart sourcePart = part;
+		if (legacy && part == BodyPart.LEFT_ARM) {
+			sourcePart = BodyPart.RIGHT_ARM;
+		} else if (legacy && part == BodyPart.LEFT_LEG) {
+			sourcePart = BodyPart.RIGHT_LEG;
+		}
+		return switch (sourcePart) {
+			case HEAD -> new PartRegions(0, 0, 32, 16, 32, 0, 32, 16);
+			case TORSO -> new PartRegions(16, 16, 24, 16, 16, 32, 24, 16);
+			case RIGHT_ARM -> new PartRegions(40, 16, 16, 16, 40, 32, 16, 16);
+			case LEFT_ARM -> new PartRegions(32, 48, 16, 16, 48, 48, 16, 16);
+			case RIGHT_LEG -> new PartRegions(0, 16, 16, 16, 0, 32, 16, 16);
+			case LEFT_LEG -> new PartRegions(16, 48, 16, 16, 0, 48, 16, 16);
+		};
+	}
+
+	private void fillPartPanel(GuiGraphics graphics, int panelX, PartView view) {
+		graphics.fill(panelX - 2, view.top() - 2,
+				panelX + view.panelWidth() + 2,
+				view.top() + view.panelHeight() + 2, 0xFF2A2F39);
+		graphics.fill(panelX, view.top(), panelX + view.panelWidth(),
+				view.top() + view.panelHeight(), 0xFF0B0E14);
+	}
+
+	private void drawPartTexture(GuiGraphics graphics, ResourceLocation texture,
+								 PartView view, int panelX) {
+		if (texture == null || this.session == null) {
+			return;
+		}
+		int textureWidth = this.session.width();
+		int textureHeight = this.session.height();
+		graphics.blit(texture, panelX, view.top(), view.panelWidth(), view.baseHeight(),
+				view.srcBaseX(), view.srcBaseY(), view.srcWidth(), view.srcBaseHeight(),
+				textureWidth, textureHeight);
+		if (view.hasOuter()) {
+			graphics.blit(texture, panelX, view.top() + view.baseHeight(),
+					view.panelWidth(), view.outerHeight(),
+					view.srcOuterX(), view.srcOuterY(), view.srcWidth(), view.srcOuterHeight(),
 					textureWidth, textureHeight);
 		}
-		PixelPosition hovered = this.pixelAt(mouseX, mouseY);
-		if (hovered != null) {
-			int index = hovered.y * this.session.width() + hovered.x;
-			int color = this.session.classification().paintable(index) ? WHITE : 0xFFFF6B6B;
-			int cellX = this.previewX + Math.round(hovered.x * this.previewWidth
-					/ (float) this.previewTextureWidth);
-			int cellY = this.previewY + Math.round(hovered.y * this.previewHeight
-					/ (float) this.previewTextureHeight);
-			int cellWidth = Math.max(1, Math.round(this.previewWidth / (float) this.previewTextureWidth));
-			int cellHeight = Math.max(1, Math.round(this.previewHeight / (float) this.previewTextureHeight));
-			graphics.fill(cellX, cellY, cellX + cellWidth, cellY + 1, color);
-			graphics.fill(cellX, cellY + cellHeight - 1, cellX + cellWidth, cellY + cellHeight, color);
-			graphics.fill(cellX, cellY, cellX + 1, cellY + cellHeight, color);
-			graphics.fill(cellX + cellWidth - 1, cellY, cellX + cellWidth, cellY + cellHeight, color);
+	}
+
+	private void drawPartCellOutline(GuiGraphics graphics, PartView view, int panelX,
+									 PartPixel pixel, int color) {
+		int srcX = pixel.outer() ? view.srcOuterX() : view.srcBaseX();
+		int srcY = pixel.outer() ? view.srcOuterY() : view.srcBaseY();
+		int displayHeight = pixel.outer() ? view.outerHeight() : view.baseHeight();
+		int displayTop = view.top() + (pixel.outer() ? view.baseHeight() : 0);
+		int cellX = panelX + (int) Math.floor((pixel.x() - srcX)
+				* (float) view.panelWidth() / view.srcWidth());
+		int cellY = displayTop + (int) Math.floor((pixel.y() - srcY)
+				* (float) displayHeight / (pixel.outer() ? view.srcOuterHeight() : view.srcBaseHeight()));
+		int cellWidth = Math.max(1, Math.round(view.panelWidth() / (float) view.srcWidth()));
+		int cellHeight = Math.max(1, Math.round(displayHeight
+				/ (float) (pixel.outer() ? view.srcOuterHeight() : view.srcBaseHeight())));
+		graphics.fill(cellX, cellY, cellX + cellWidth, cellY + 1, color);
+		graphics.fill(cellX, cellY + cellHeight - 1, cellX + cellWidth, cellY + cellHeight, color);
+		graphics.fill(cellX, cellY, cellX + 1, cellY + cellHeight, color);
+		graphics.fill(cellX + cellWidth - 1, cellY, cellX + cellWidth, cellY + cellHeight, color);
+	}
+
+	private String partLabel(BodyPart part) {
+		return this.text(PART_KEYS[this.partIndex(part)]);
+	}
+
+	private int partIndex(BodyPart part) {
+		for (int i = 0; i < PART_ORDER.length; i++) {
+			if (PART_ORDER[i] == part) {
+				return i;
+			}
 		}
+		return 0;
 	}
 
 	private void renderBottomStatus(GuiGraphics graphics) {
@@ -406,7 +545,11 @@ public class WaterfallScreen extends Screen {
 		}
 		graphics.fill(panelLeft, panelTop, panelRight, panelBottom, 0xFF121821);
 		graphics.fill(panelLeft, panelTop, panelRight, panelTop + 1, 0xFF2A3342);
-		String label = this.fit(this.text("waterfall.ui.editor.preview3d"), panelRight - panelLeft - 8);
+		String label = this.text("waterfall.ui.editor.preview3d");
+		if (this.tab == TAB_EDITOR) {
+			label = label + " · " + this.partLabel(this.selectedPart);
+		}
+		label = this.fit(label, panelRight - panelLeft - 8);
 		graphics.drawString(this.font, label, panelLeft + 4, panelTop + 4, DIM, false);
 
 		int boxTop = panelTop + 14;
@@ -495,6 +638,13 @@ public class WaterfallScreen extends Screen {
 		if (this.tab == TAB_EDITOR) {
 			this.ensureEditor();
 			for (int i = 0; i < 6; i++) {
+				if (inside(mouseX, mouseY, this.partTabX[i], this.partTabY,
+						this.partTabWidth, this.partTabHeight)) {
+					this.selectedPart = PART_ORDER[i];
+					return true;
+				}
+			}
+			for (int i = 0; i < 6; i++) {
 				if (inside(mouseX, mouseY, this.toolX[i], this.toolY[i], this.toolWidth, 18)) {
 					if (i == 5) {
 						if (this.session != null) {
@@ -525,19 +675,22 @@ public class WaterfallScreen extends Screen {
 				return true;
 			}
 			if (this.session != null && (button == 0 || button == 1)) {
-				PixelPosition pixel = this.pixelAt(mouseX, mouseY);
+				PartPixel pixel = this.partPixelAt(mouseX, mouseY);
 				if (pixel != null) {
-					int index = pixel.y * this.session.width() + pixel.x;
+					if (!pixel.painted()) {
+						return true;
+					}
+					int index = pixel.y() * this.session.width() + pixel.x();
 					if (!this.session.classification().paintable(index)) {
 						this.toast("waterfall.ui.msg.transparent");
 						return true;
 					}
 					this.brushRole = button == 1 ? 0 : this.tool;
 					this.session.beginStroke();
-					this.session.paint(pixel.x, pixel.y, this.brushRole);
+					this.session.paint(pixel.x(), pixel.y(), this.brushRole);
 					this.painting = true;
-					this.lastPixelX = pixel.x;
-					this.lastPixelY = pixel.y;
+					this.lastPixelX = pixel.x();
+					this.lastPixelY = pixel.y();
 					this.overlayDirty = true;
 					return true;
 				}
@@ -590,13 +743,14 @@ public class WaterfallScreen extends Screen {
 	@Override
 	public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
 		if (this.tab == TAB_EDITOR && this.painting && this.session != null) {
-			PixelPosition pixel = this.pixelAt(mouseX, mouseY);
-			if (pixel != null) {
-				if (this.session.paintLine(this.lastPixelX, this.lastPixelY, pixel.x, pixel.y, this.brushRole)) {
+			PartPixel pixel = this.partPixelAt(mouseX, mouseY);
+			if (pixel != null && pixel.painted()) {
+				if (this.session.paintLine(this.lastPixelX, this.lastPixelY,
+						pixel.x(), pixel.y(), this.brushRole)) {
 					this.overlayDirty = true;
 				}
-				this.lastPixelX = pixel.x;
-				this.lastPixelY = pixel.y;
+				this.lastPixelX = pixel.x();
+				this.lastPixelY = pixel.y();
 			}
 			return true;
 		}
@@ -639,16 +793,46 @@ public class WaterfallScreen extends Screen {
 		this.minecraft.setScreen(this.parent);
 	}
 
-	private PixelPosition pixelAt(double mouseX, double mouseY) {
-		if (this.session == null || this.previewWidth <= 0 || this.previewHeight <= 0
-				|| !inside(mouseX, mouseY, this.previewX, this.previewY, this.previewWidth, this.previewHeight)) {
+	private PartPixel partPixelAt(double mouseX, double mouseY) {
+		PartView view = this.partView;
+		if (this.session == null || view == null) {
 			return null;
 		}
-		int x = (int) Math.floor((mouseX - this.previewX) * this.session.width() / this.previewWidth);
-		int y = (int) Math.floor((mouseY - this.previewY) * this.session.height() / this.previewHeight);
-		x = Math.max(0, Math.min(this.session.width() - 1, x));
-		y = Math.max(0, Math.min(this.session.height() - 1, y));
-		return new PixelPosition(x, y);
+		int panelX;
+		boolean painted;
+		if (inside(mouseX, mouseY, view.leftX(), view.top(),
+				view.panelWidth(), view.panelHeight())) {
+			panelX = view.leftX();
+			painted = false;
+		} else if (inside(mouseX, mouseY, view.rightX(), view.top(),
+				view.panelWidth(), view.panelHeight())) {
+			panelX = view.rightX();
+			painted = true;
+		} else {
+			return null;
+		}
+		double relativeY = mouseY - view.top();
+		boolean outer;
+		int srcX;
+		int srcY;
+		if (relativeY < view.baseHeight()) {
+			outer = false;
+			srcX = view.srcBaseX() + (int) Math.floor((mouseX - panelX)
+					* view.srcWidth() / view.panelWidth());
+			srcY = view.srcBaseY() + (int) Math.floor(relativeY
+					* view.srcBaseHeight() / view.baseHeight());
+		} else if (view.hasOuter() && relativeY < view.baseHeight() + view.outerHeight()) {
+			outer = true;
+			srcX = view.srcOuterX() + (int) Math.floor((mouseX - panelX)
+					* view.srcWidth() / view.panelWidth());
+			srcY = view.srcOuterY() + (int) Math.floor((relativeY - view.baseHeight())
+					* view.srcOuterHeight() / view.outerHeight());
+		} else {
+			return null;
+		}
+		srcX = Math.max(0, Math.min(this.session.width() - 1, srcX));
+		srcY = Math.max(0, Math.min(this.session.height() - 1, srcY));
+		return new PartPixel(srcX, srcY, outer, painted);
 	}
 
 	private void drawButton(GuiGraphics graphics, int x, int y, int width, int height, String label,
@@ -701,6 +885,19 @@ public class WaterfallScreen extends Screen {
 		return Math.max(min, Math.min(max, value));
 	}
 
-	private record PixelPosition(int x, int y) {
+	private record PartRegions(int baseX, int baseY, int baseW, int baseH,
+							   int outerX, int outerY, int outerW, int outerH) {
+	}
+
+	private record PartView(int srcBaseX, int srcBaseY, int srcWidth, int srcBaseHeight,
+							int srcOuterX, int srcOuterY, int srcOuterHeight, boolean hasOuter,
+							int leftX, int rightX, int top, int panelWidth,
+							int baseHeight, int outerHeight) {
+		int panelHeight() {
+			return this.baseHeight + this.outerHeight;
+		}
+	}
+
+	private record PartPixel(int x, int y, boolean outer, boolean painted) {
 	}
 }

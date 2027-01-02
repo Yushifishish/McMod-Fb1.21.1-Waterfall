@@ -328,7 +328,7 @@ public final class WetTextureManager {
 				if (dirtVisible) {
 					for (StainKind kind : StainKind.values()) {
 						float level = classification.dirtFor(index, dirtLevels, kind);
-						float amount = (float) Math.sqrt(level) * dirtStrength(dirtRole, kind);
+						float amount = (float) Math.pow(level, 0.30F) * dirtStrength(dirtRole, kind);
 						if (amount <= 0.0F) {
 							continue;
 						}
@@ -357,15 +357,15 @@ public final class WetTextureManager {
 
 	private static float dirtStrength(byte role, StainKind kind) {
 		float base = switch (kind) {
-			case DUST -> 0.70F;
-			case MUD -> 0.80F;
-			case SAND -> 0.70F;
-			case SLIME -> 0.74F;
+			case DUST -> 0.92F;
+			case MUD -> 0.82F;
+			case SAND -> 0.78F;
+			case SLIME -> 0.78F;
 		};
 		float material = switch (role) {
 			case SkinClassification.CLOTHES -> 1.0F;
-			case SkinClassification.HAIR -> 0.88F;
-			case SkinClassification.SKIN -> 0.72F;
+			case SkinClassification.HAIR -> 0.92F;
+			case SkinClassification.SKIN -> 0.86F;
 			default -> 0.0F;
 		};
 		return base * material;

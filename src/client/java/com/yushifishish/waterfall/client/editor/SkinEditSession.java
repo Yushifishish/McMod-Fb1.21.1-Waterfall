@@ -13,11 +13,11 @@ import java.util.Map;
 
 public final class SkinEditSession implements AutoCloseable {
 	private static final int MAX_UNDO = 20;
-	private static final int CLOTHES_OVERLAY = pack(92, 158, 255, 56);
-	private static final int HAIR_OVERLAY = pack(255, 152, 88, 60);
-	private static final int SKIN_OVERLAY = pack(255, 226, 126, 48);
-	private static final int EXCLUDED_OVERLAY = pack(172, 172, 172, 56);
-	private static final int FORBIDDEN_OVERLAY = pack(228, 82, 82, 72);
+	private static final int CLOTHES_OVERLAY = pack(92, 158, 255, 170);
+	private static final int HAIR_OVERLAY = pack(255, 152, 88, 175);
+	private static final int SKIN_OVERLAY = pack(255, 226, 126, 155);
+	private static final int EXCLUDED_OVERLAY = pack(172, 172, 172, 160);
+	private static final int FORBIDDEN_OVERLAY = pack(228, 82, 82, 200);
 
 	private final NativeImage source;
 	private final SkinClassification classification;
